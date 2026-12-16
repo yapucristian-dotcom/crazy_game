@@ -1,17 +1,22 @@
 # crazy_game
 
-A new Flutter project.
+Motor de CrazyCat, el minijuego 2D por turnos de MIWI. Está hecho con Flutter y Flame. `miwichat_flutter` lo usa como paquete para la partida local, el audio y los ajustes de juego. La red de las salas vive en la app, no aquí.
 
-## Getting Started
+## Probarlo solo
 
-This project is a starting point for a Flutter application.
+```bash
+flutter pub get
+flutter run
+```
 
-A few resources to get you started if this is your first Flutter project:
+## Usarlo desde miwichat_flutter
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```yaml
+dependencies:
+  crazy_game:
+    git:
+      url: https://github.com/yapucristian-dotcom/crazy_game.git
+      ref: main
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+La app importa el paquete por `package:crazy_game/crazy_game.dart`.
