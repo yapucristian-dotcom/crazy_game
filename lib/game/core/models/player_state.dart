@@ -1,0 +1,192 @@
+import '../../config/game_config.dart';
+import 'fire_power.dart';
+
+/// Identificador estable de asiento (0-7). El equipo vive en [PlayerState].
+enum PlayerId {
+  player1,
+  player2,
+  player3,
+  player4,
+  player5,
+  player6,
+  player7,
+  player8;
+
+  int get slot => index;
+
+  static PlayerId fromSlot(int slot) {
+    if (slot < 0 || slot >= values.length) {
+      throw ArgumentError.value(slot, 'slot');
+    }
+    return values[slot];
+  }
+}
+
+/// Asiento de una partida (local o en red).
+class MatchSeat {
+  const MatchSeat({
+    required this.id,
+    required this.team,
+    this.name,
+  });
+
+  final PlayerId id;
+  final int team;
+  final String? name;
+}
+
+/// Estado mutable de un personaje. Lo mutan los sistemas, no los componentes.
+class PlayerState {
+  PlayerState({
+    required this.id,
+    required this.x,
+    required this.y,
+    required this.hp,
+    required this.angleRad,
+    required this.facing,
+    this.team = 0,
+    this.displayName,
+    this.walking = false,
+    this.walkedThisTurn = 0,
+    this.firePower = FirePower.medium,
+    this.speechText,
+    this.speechUntilTick = 0,
+  });
+
+  final PlayerId id;
+  int team;
+  String? displayName;
+  double x;
+  double y;
+  double hp;
+
+  /// 0 = derecha, π = izquierda. El cañón apunta hacia arriba entre esos extremos.
+  double angleRad;
+
+  /// 1 = mira a la derecha, -1 = mira a la izquierda.
+  int facing;
+
+  /// True mientras el jugador del turno mantiene Move ≠ 0. Solo para pintar.
+  bool walking;
+
+  /// Distancia caminada en este turno (se resetea al cambiar de turno).
+  double walkedThisTurn;
+
+  FirePower firePower;
+
+  /// Fracción 0..1 de la barra continua. Si es null manda [firePower]
+  /// (modo niveles). La fija la barra al cargar y viaja con el Fire.
+  double? firePowerFraction;
+
+  String? speechText;
+  int speechUntilTick;
+
+  /// Velocidad con la que sale el próximo disparo, sea por barra o por nivel.
+  double get launchSpeed {
+    final fraction = firePowerFraction;
+    return fraction != null ? FirePower.speedFor(fraction) : firePower.speed;
+  }
+
+  bool get isAlive => hp > 0;
+
+  String get tag =>
+      (displayName != null && displayName!.isNotEmpty) ? displayName! : id.shortLabel;
+
+  bool isSpeakingAt(int tick) =>
+      speechText != null &&
+      speechText!.isNotEmpty &&
+      tick < speechUntilTick;
+
+  void clearSpeech() {
+    speechText = null;
+    speechUntilTick = 0;
+  }
+
+  bool isAllyOf(PlayerState other) => team == other.team;
+
+  Map<String, dynamic> toJson() => {
+        'id': id.slot,
+        'team': team,
+        'name': displayName,
+        'x': GameConfig.netRound(x),
+        'y': GameConfig.netRound(y),
+        'hp': hp,
+        // Cuatro decimales de radian son seis milesimas de grado: de sobra
+        // para que la mira se vea igual en las dos pantallas.
+        'angle': GameConfig.netRound(angleRad, places: 4),
+        'facing': facing,
+        'walking': walking,
+        'walked': walkedThisTurn,
+        'power': firePower.name,
+        'powerPct': firePowerFraction == null
+            ? null
+            : GameConfig.netRound(firePowerFraction!, places: 3),
+        'speech': speechText,
+        'speechUntil': speechUntilTick,
+      };
+
+  /// [conservarPose] deja intactas posicion y mira. Lo usa el invitado con su
+  /// propio gato mientras predice: el snapshot del anfitrion llega con un
+  /// viaje de red de retraso y aplicarlo lo haria retroceder a cada paso.
+  /// [conservarPotencia] evita que un snapshot viejo pise el LEVE/MEDIO/FUERTE
+  /// que el jugador acaba de elegir en su propio boton.
+  void applyJson(
+    Map<String, dynamic> json, {
+    bool conservarPose = false,
+    bool conservarPotencia = false,
+  }) {
+    team = (json['team'] as num?)?.toInt() ?? team;
+    final name = json['name'];
+    if (name is String && name.isNotEmpty) {
+      displayName = name;
+    }
+    hp = (json['hp'] as num?)?.toDouble() ?? hp;
+    if (!conservarPose) {
+      x = (json['x'] as num?)?.toDouble() ?? x;
+      y = (json['y'] as num?)?.toDouble() ?? y;
+      angleRad = (json['angle'] as num?)?.toDouble() ?? angleRad;
+      facing = (json['facing'] as num?)?.toInt() ?? facing;
+      walking = json['walking'] == true;
+      walkedThisTurn = (json['walked'] as num?)?.toDouble() ?? walkedThisTurn;
+    }
+    final power = json['power'];
+    if (power is String && !conservarPotencia) {
+      firePower = FirePower.values.firstWhere(
+        (item) => item.name == power,
+        orElse: () => firePower,
+      );
+    }
+    if (!conservarPotencia) {
+      // Un anfitrion antiguo no manda powerPct: se queda en niveles.
+      final pct = json['powerPct'];
+      firePowerFraction = pct is num ? pct.toDouble().clamp(0.0, 1.0) : null;
+    }
+    speechText = json['speech'] is String ? json['speech'] as String : null;
+    speechUntilTick = _jsonInt(json['speechUntil'] ?? json['speech_until']);
+  }
+}
+
+int _jsonInt(dynamic value) {
+  if (value is int) {
+    return value;
+  }
+  if (value is num) {
+    return value.toInt();
+  }
+  return int.tryParse('$value') ?? 0;
+}
+
+extension PlayerIdLabel on PlayerId {
+  String get label => switch (this) {
+        PlayerId.player1 => 'JUGADOR 1',
+        PlayerId.player2 => 'JUGADOR 2',
+        _ => 'JUGADOR ${index + 1}',
+      };
+
+  String get shortLabel => 'J${index + 1}';
+
+  /// Solo para 1 vs 1 local y tests: J1 azul, J2 rosa.
+  int get team => this == PlayerId.player2 ? 1 : (index < 4 ? 0 : 1);
+
+  bool isAllyOf(PlayerId other) => team == other.team;
+}

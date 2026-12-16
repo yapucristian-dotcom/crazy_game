@@ -1,0 +1,511 @@
+import '../../config/game_config.dart';
+import '../aim/trajectory_preview.dart';
+import '../events/game_event.dart';
+import '../models/explosion_state.dart';
+import '../models/game_state.dart';
+import '../models/player_state.dart';
+import '../models/projectile_state.dart';
+import '../models/terrain_mask.dart';
+import '../models/turn_phase.dart';
+import '../systems/collision_system.dart';
+import '../systems/physics_system.dart';
+import '../systems/terrain_system.dart';
+import 'game_session.dart';
+
+/// Vista remota: pinta snapshots del anfitrión y reenvía el input local.
+class SnapshotGameSession implements GameSession {
+  SnapshotGameSession({
+    required List<MatchSeat> seats,
+    required this.localPlayerId,
+    this.onLocalInput,
+  }) : _seats = seats {
+    _state = _lobbyState(seats);
+  }
+
+  final List<MatchSeat> _seats;
+  final PlayerId localPlayerId;
+  final void Function(GameEvent event)? onLocalInput;
+  final TerrainSystem _terrain = TerrainSystem();
+  final PhysicsSystem _physics = PhysicsSystem();
+  final CollisionSystem _collision = CollisionSystem();
+  late GameState _state;
+  final List<void Function()> _listeners = [];
+  int _heldMove = 0;
+  int _heldAim = 0;
+  bool _huecoEnCrateres = false;
+  bool _prediciendoDisparo = false;
+  bool _potenciaPredicha = false;
+  int _ultimoTick = -1;
+  int _tickAlDisparar = -1;
+
+  /// Cierto cuando nos perdimos crateres y el terreno que pintamos ya no es el
+  /// del anfitrion. Quien nos use debe pedir el estado completo.
+  bool get necesitaEstadoCompleto => _huecoEnCrateres;
+
+  @override
+  GameState get state => _state;
+
+  @override
+  void apply(GameEvent event) {
+    switch (event) {
+      case Tick():
+        _predictTick();
+      case StartMatch():
+        break;
+      case Move(:final playerId, :final direction):
+        if (playerId != localPlayerId) {
+          break;
+        }
+        _heldMove = direction == 0 ? 0 : (direction < 0 ? -1 : 1);
+        onLocalInput?.call(event);
+      case AdjustAngle(:final playerId, :final deltaDeg):
+        if (playerId != localPlayerId) {
+          break;
+        }
+        _heldAim = deltaDeg == 0 ? 0 : (deltaDeg > 0 ? 1 : -1);
+        if (_heldAim != 0 && _esMiTurno) {
+          _nudgeAim(towardSky: _heldAim > 0, amountDeg: GameConfig.angleStepDeg);
+          _notify();
+        }
+        onLocalInput?.call(event);
+      case Say(:final playerId, :final text):
+        if (_state.tryPlayerById(playerId) != null &&
+            _state.phase != TurnPhase.gameOver) {
+          final cleaned = GameConfig.sanitizeSpeech(text);
+          if (cleaned.isNotEmpty) {
+            final player = _state.playerById(playerId);
+            player.speechText = cleaned;
+            player.speechUntilTick = _state.tick + GameConfig.speechDurationTicks;
+            _state.recordChat(
+              playerId: playerId,
+              name: player.tag,
+              text: cleaned,
+            );
+            _notify();
+          }
+        }
+        if (playerId == localPlayerId) {
+          onLocalInput?.call(event);
+        }
+      case SayAudio(:final playerId, :final url, :final durationSeconds):
+        if (_state.tryPlayerById(playerId) != null &&
+            _state.phase != TurnPhase.gameOver &&
+            url.isNotEmpty &&
+            url.length <= 2048) {
+          final seconds =
+              durationSeconds.clamp(1, GameConfig.maxSpeechAudioSeconds);
+          final ticks = seconds * GameConfig.ticksPerSecond;
+          final until = ticks > GameConfig.speechDurationTicks
+              ? ticks
+              : GameConfig.speechDurationTicks;
+          final player = _state.playerById(playerId);
+          player.speechText = GameConfig.speechAudioMark;
+          player.speechUntilTick = _state.tick + until;
+          _state.recordChat(
+            playerId: playerId,
+            name: player.tag,
+            text: GameConfig.speechAudioMark,
+          );
+          _notify();
+        }
+      case CycleFirePower(:final playerId):
+        if (playerId == localPlayerId) {
+          if (_esMiTurno) {
+            final player = _state.playerById(playerId);
+            player.firePower = player.firePower.next;
+            player.firePowerFraction = null;
+            _potenciaPredicha = true;
+            _notify();
+          }
+          onLocalInput?.call(event);
+        }
+      case SetFirePower(:final playerId, :final fraction):
+        // Solo mueve el preview local; el valor final viaja en el Fire.
+        if (playerId == localPlayerId && _esMiTurno) {
+          final player = _state.playerById(playerId);
+          if (fraction == null) {
+            player.firePowerFraction = null;
+          } else {
+            player.firePowerFraction =
+                fraction.isNaN ? 0.0 : fraction.clamp(0.0, 1.0);
+          }
+          _potenciaPredicha = true;
+          _notify();
+        }
+      case Fire(:final playerId, :final powerFraction):
+        if (playerId == localPlayerId) {
+          if (_esMiTurno) {
+            final player = _state.playerById(playerId);
+            if (powerFraction != null) {
+              player.firePowerFraction =
+                  powerFraction.isNaN ? 0.0 : powerFraction.clamp(0.0, 1.0);
+            } else {
+              player.firePowerFraction = null;
+            }
+            _potenciaPredicha = true;
+          }
+          _dispararLocal();
+          onLocalInput?.call(event);
+        }
+    }
+  }
+
+  @override
+  void applyRemote(GameEvent event) => apply(event);
+
+  @override
+  void addListener(void Function() listener) {
+    _listeners.add(listener);
+  }
+
+  @override
+  void removeListener(void Function() listener) {
+    _listeners.remove(listener);
+  }
+
+  void ingestSnapshot(Map<String, dynamic> json) {
+    final tick = _readInt(json['tick']);
+    final carveTotal = _readInt(json['carveTotal']);
+    // Una ronda nueva arranca el reloj cerca de cero. Si aplicamos el
+    // snapshot viejo de Redis, el invitado se queda con miles de ticks y
+    // descarta todo lo de la partida siguiente (se siente lenta o congelada).
+    if (tick != null &&
+        tick < _ultimoTick &&
+        carveTotal != null &&
+        carveTotal < _state.carves.length) {
+      _reiniciarVista();
+    }
+    // Un GET que salio antes del disparo no puede borrar el proyectil que
+    // ya estamos pintando. DragonBound hace lo mismo: se ignora el estado
+    // mas viejo que lo que el cliente ya vio.
+    if (tick != null && tick < _ultimoTick) {
+      return;
+    }
+    if (_prediciendoDisparo && !_anfitrionYaDisparo(json)) {
+      // Solo se ignora lo que salio antes de disparar. Si el anfitrion sigue
+      // avanzando el reloj en nuestro turno sin bala, es que no le llego el
+      // Fire y hay que alinearse para reenviar.
+      if (tick == null || tick <= _tickAlDisparar) {
+        return;
+      }
+      _prediciendoDisparo = false;
+    }
+    if (tick != null) {
+      _ultimoTick = tick;
+    }
+    if (_anfitrionYaDisparo(json)) {
+      _prediciendoDisparo = false;
+    }
+    _applySnapshot(json);
+    _notify();
+  }
+
+  bool get _esMiTurno =>
+      _state.isInputAllowed && _state.activePlayerId == localPlayerId;
+
+  /// Mientras mantengo un control pulsado mando yo mi posicion. Al soltar, el
+  /// siguiente snapshot manda de nuevo y corrige cualquier desvio.
+  bool get _prediciendoPose =>
+      _esMiTurno && (_heldMove != 0 || _heldAim != 0);
+
+  /// El anfitrion ya simuló este disparo: trae el proyectil, la explosion o
+  /// el turno siguiente. Cualquier snapshot anterior se descarta.
+  bool _anfitrionYaDisparo(Map<String, dynamic> json) {
+    if (json['proj'] is Map || json['boom'] is Map) {
+      return true;
+    }
+    final phaseName = json['phase'];
+    if (phaseName is! String) {
+      return false;
+    }
+    return phaseName == TurnPhase.projectileFlight.name ||
+        phaseName == TurnPhase.explosion.name ||
+        phaseName == TurnPhase.aftermath.name ||
+        (phaseName == TurnPhase.idleTurn.name &&
+            _readInt(json['active']) != localPlayerId.slot);
+  }
+
+  void _dispararLocal() {
+    if (!_esMiTurno || _state.projectile != null) {
+      return;
+    }
+    _heldMove = 0;
+    _heldAim = 0;
+    final player = _state.activePlayer;
+    final launch = TrajectoryPreview.launchFrom(
+      x: player.x,
+      y: player.y,
+      angleRad: player.angleRad,
+      power: player.launchSpeed,
+    );
+    _state.projectile = ProjectileState(
+      x: launch.x,
+      y: launch.y,
+      vx: launch.vx,
+      vy: launch.vy,
+      owner: player.id,
+    );
+    _state.phase = TurnPhase.projectileFlight;
+    _prediciendoDisparo = true;
+    _tickAlDisparar = _state.tick;
+    _notify();
+  }
+
+  void _avanzarProyectil() {
+    final projectile = _state.projectile;
+    if (projectile == null) {
+      return;
+    }
+    final dt = GameConfig.tickDt / GameConfig.projectileSubsteps;
+    for (var i = 0; i < GameConfig.projectileSubsteps; i++) {
+      _physics.integrateProjectile(projectile, dt);
+      if (_collision.vanishesWithoutExplosion(projectile) ||
+          _collision.isBelowWorld(projectile) ||
+          _collision.projectileHitsTerrain(projectile, _state.terrain) ||
+          _state.players.any(
+            (player) => _collision.projectileHitsPlayer(projectile, player),
+          )) {
+        // El hoyo y el daño los pinta el anfitrion; aqui solo dejamos de
+        // integrar para que la bala no atraviese el mapa.
+        return;
+      }
+    }
+  }
+
+  void _predictTick() {
+    if (_prediciendoDisparo && _state.projectile != null) {
+      _avanzarProyectil();
+      _notify();
+      return;
+    }
+    if (!_esMiTurno) {
+      return;
+    }
+    var dirty = false;
+    if (_heldAim != 0) {
+      _nudgeAim(
+        towardSky: _heldAim > 0,
+        amountDeg: GameConfig.angleSpeedDegPerSecond * GameConfig.tickDt,
+      );
+      dirty = true;
+    }
+    if (_heldMove != 0) {
+      dirty = true;
+    }
+    _physics.applyTick(_state, moveDirection: _heldMove);
+    if (dirty) {
+      _notify();
+    }
+  }
+
+  void _nudgeAim({required bool towardSky, required double amountDeg}) {
+    final player = _state.activePlayer;
+    var deg = GameConfig.radToDeg(player.angleRad);
+    if (towardSky) {
+      if ((deg - 90).abs() < 0.05) {
+        return;
+      }
+      deg += deg < 90 ? amountDeg : -amountDeg;
+    } else {
+      deg += deg <= 90 ? -amountDeg : amountDeg;
+    }
+    player.angleRad = GameConfig.degToRad(
+      deg.clamp(GameConfig.minAngleDeg, GameConfig.maxAngleDeg),
+    );
+  }
+
+  void _applySnapshot(Map<String, dynamic> json) {
+    final phaseName = json['phase'];
+    if (phaseName is String) {
+      _state.phase = TurnPhase.values.firstWhere(
+        (item) => item.name == phaseName,
+        orElse: () => _state.phase,
+      );
+    }
+    final active = _readInt(json['active']);
+    if (active != null) {
+      _state.activePlayerId = PlayerId.fromSlot(active);
+    }
+    final winner = _readInt(json['winner']);
+    _state.winner = winner != null ? PlayerId.fromSlot(winner) : null;
+    _state.tick = _readInt(json['tick']) ?? _state.tick;
+    _state.aftermathAge = _readDouble(json['aftermath']) ?? 0;
+    _state.turnStartedTick = _readInt(json['turnStart']) ?? _state.turnStartedTick;
+
+    final rawOrder = json['order'];
+    if (rawOrder is List) {
+      _state.turnOrder
+        ..clear()
+        ..addAll([
+          for (final item in rawOrder)
+            if (_readInt(item) != null) PlayerId.fromSlot(_readInt(item)!),
+        ]);
+    }
+
+    final rawChat = json['chat'];
+    if (rawChat is List) {
+      _state.chatLog
+        ..clear()
+        ..addAll([
+          for (final item in rawChat)
+            if (item is Map) ChatLine.fromJson(Map<String, dynamic>.from(item)),
+        ]);
+    }
+
+    final rawPlayers = json['players'];
+    if (rawPlayers is List) {
+      for (final item in rawPlayers) {
+        if (item is! Map) {
+          continue;
+        }
+        final mapa = Map<String, dynamic>.from(item);
+        final slot = _readInt(mapa['id']);
+        if (slot == null) {
+          continue;
+        }
+        final id = PlayerId.fromSlot(slot);
+        final existing = _state.tryPlayerById(id);
+        if (existing != null) {
+          existing.applyJson(
+            mapa,
+            conservarPose: id == localPlayerId && _prediciendoPose,
+            conservarPotencia: id == localPlayerId && _potenciaPredicha,
+          );
+        } else {
+          final created = PlayerState(
+            id: id,
+            x: 0,
+            y: 0,
+            hp: GameConfig.maxHp,
+            angleRad: GameConfig.degToRad(GameConfig.defaultAimAngleDeg),
+            facing: 1,
+          );
+          created.applyJson(mapa);
+          _state.players.add(created);
+        }
+      }
+    }
+
+    final proj = json['proj'];
+    if (proj is Map) {
+      final mapa = Map<String, dynamic>.from(proj);
+      _state.projectile = ProjectileState(
+        x: _readDouble(mapa['x']) ?? 0,
+        y: _readDouble(mapa['y']) ?? 0,
+        vx: _readDouble(mapa['vx']) ?? 0,
+        vy: _readDouble(mapa['vy']) ?? 0,
+        owner: PlayerId.fromSlot(_readInt(mapa['owner']) ?? 0),
+      );
+    } else {
+      _state.projectile = null;
+    }
+
+    final boom = json['boom'];
+    if (boom is Map) {
+      final mapa = Map<String, dynamic>.from(boom);
+      _state.explosion = ExplosionState(
+        x: _readDouble(mapa['x']) ?? 0,
+        y: _readDouble(mapa['y']) ?? 0,
+        radius: _readDouble(mapa['r']) ?? GameConfig.explosionRadius,
+      )..age = _readDouble(mapa['age']) ?? 0;
+    } else {
+      _state.explosion = null;
+    }
+
+    _aplicarCrateres(json);
+  }
+
+  void _reiniciarVista() {
+    _state = _lobbyState(_seats);
+    _ultimoTick = -1;
+    _huecoEnCrateres = false;
+    _prediciendoDisparo = false;
+    _potenciaPredicha = false;
+    _tickAlDisparar = -1;
+    _heldMove = 0;
+    _heldAim = 0;
+  }
+
+  /// El anfitrion solo manda la cola de crateres, con el indice del primero.
+  /// Aplicamos los que aun no tenemos; si la cola empieza mas adelante de
+  /// donde vamos es que perdimos alguno por el camino y hay que pedir el
+  /// historial completo.
+  void _aplicarCrateres(Map<String, dynamic> json) {
+    final rawCarves = json['carves'];
+    if (rawCarves is! List) {
+      return;
+    }
+    final base = _readInt(json['carveBase']) ?? 0;
+    if (base > _state.carves.length) {
+      _huecoEnCrateres = true;
+      return;
+    }
+    _huecoEnCrateres = false;
+
+    for (var i = _state.carves.length - base; i < rawCarves.length; i++) {
+      final item = rawCarves[i];
+      if (item is! Map) {
+        continue;
+      }
+      final carve = TerrainCarve.fromJson(Map<String, dynamic>.from(item));
+      _terrain.carveCircle(_state.terrain, carve.x, carve.y, carve.r);
+      _state.carves.add(carve);
+      _state.terrainVersion++;
+    }
+  }
+
+  GameState _lobbyState(List<MatchSeat> seats) {
+    final terrain = TerrainMask.valleyIsland(
+      width: GameConfig.worldWidth,
+      height: GameConfig.worldHeight,
+    );
+    return GameState(
+      phase: TurnPhase.idleTurn,
+      activePlayerId: seats.first.id,
+      players: [
+        for (final seat in seats)
+          PlayerState(
+            id: seat.id,
+            team: seat.team,
+            displayName: seat.name,
+            x: seat.team == 0 ? GameConfig.player1StartX : GameConfig.player2StartX,
+            y: GameConfig.hillBaseY.toDouble() - GameConfig.playerRadius,
+            hp: GameConfig.maxHp,
+            angleRad: GameConfig.degToRad(
+              seat.team == 0
+                  ? GameConfig.defaultAimAngleDeg
+                  : 180 - GameConfig.defaultAimAngleDeg,
+            ),
+            facing: seat.team == 0 ? 1 : -1,
+          ),
+      ],
+      terrain: terrain,
+    );
+  }
+
+  void _notify() {
+    for (final listener in List<void Function()>.of(_listeners)) {
+      listener();
+    }
+  }
+
+  static int? _readInt(dynamic value) {
+    if (value is int) {
+      return value;
+    }
+    if (value is num) {
+      return value.toInt();
+    }
+    return int.tryParse('$value');
+  }
+
+  static double? _readDouble(dynamic value) {
+    if (value is double) {
+      return value;
+    }
+    if (value is num) {
+      return value.toDouble();
+    }
+    return double.tryParse('$value');
+  }
+}

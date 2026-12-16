@@ -1,0 +1,58 @@
+import '../core/models/player_state.dart';
+
+/// Rutas de imágenes. Gato azul = J1 (hombre), gata rosa = J2 (mujer).
+class GameAssets {
+  GameAssets._();
+
+  static const String placeholder = 'assets/images/placeholder.png';
+  static const String uiPixel = 'assets/images/ui/pixel.png';
+  static const String catBlue = 'assets/images/cat_blue.png';
+  static const String catPink = 'assets/images/cat_pink.png';
+  static const String projectile = 'assets/images/projectile.png';
+  static const String explosion = 'assets/images/explosion.png';
+
+  static const double projectileFrameSize = 8;
+  static const int projectileFrameCount = 3;
+  static const double projectileDisplaySize = 10;
+  static const double projectileStepTime = 0.07;
+
+  static const double explosionFrameSize = 32;
+  static const int explosionFrameCount = 4;
+  static const double explosionDisplaySize = 64;
+
+  /// Un frame del spritesheet: idle | walkA | walkB | muerto.
+  static const double catFrameSize = 24;
+  static const int catIdleFrame = 0;
+  static const int catWalkFrameA = 1;
+  static const int catWalkFrameB = 2;
+  static const int catDeadFrame = 3;
+  static const int catFrameCount = 4;
+  static const double catWalkStepTime = 0.12;
+
+  /// Tamaño en el mundo. Un poco más alto que el radio de colisión (orejas).
+  static const double catDisplaySize = 32;
+
+  static String catForTeam(int team) => team == 0 ? catBlue : catPink;
+
+  static String catFor(PlayerId id) => catForTeam(id.team);
+
+  /// Prefijo de Flame cuando crazy_game se usa como paquete (MiwiChat).
+  static const String audioPrefix = 'packages/crazy_game/assets/audio/';
+
+  static const String sfxTap = 'sfx_tap.wav';
+  static const String sfxShoot = 'sfx_shoot.wav';
+  static const String sfxExplode = 'sfx_explode.wav';
+  static const String sfxHurt = 'sfx_hurt.wav';
+  static const String sfxWin = 'sfx_win.wav';
+  static const String sfxSay = 'sfx_say.wav';
+  static const String bgm = 'bgm_console.mp3';
+
+  static const List<String> sfxAll = [
+    sfxTap,
+    sfxShoot,
+    sfxExplode,
+    sfxHurt,
+    sfxWin,
+    sfxSay,
+  ];
+}

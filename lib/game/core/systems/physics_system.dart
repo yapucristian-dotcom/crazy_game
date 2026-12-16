@@ -1,0 +1,101 @@
+import 'dart:math' as math;
+
+import '../../config/game_config.dart';
+import '../models/game_state.dart';
+import '../models/player_state.dart';
+import '../models/projectile_state.dart';
+import '../models/terrain_mask.dart';
+
+/// Movimiento, gravedad y trayectoria del proyectil.
+class PhysicsSystem {
+  void applyTick(GameState state, {required int moveDirection}) {
+    for (final player in state.players) {
+      player.walking = false;
+    }
+    if (state.isInputAllowed && moveDirection != 0) {
+      face(state.activePlayer, moveDirection);
+      final moved = walk(state.activePlayer, state.terrain, moveDirection);
+      state.activePlayer.walking = moved;
+    }
+    for (final player in state.players) {
+      applyGravity(player, state.terrain);
+    }
+  }
+
+  /// Espeja el cañón al cambiar de lado: 45° derecha ↔ 45° izquierda.
+  void face(PlayerState player, int direction) {
+    final dir = direction < 0 ? -1 : 1;
+    if (player.facing == dir) {
+      return;
+    }
+    player.facing = dir;
+    player.angleRad = math.pi - player.angleRad;
+  }
+
+  void integrateProjectile(ProjectileState projectile, double dt) {
+    projectile.vy += GameConfig.gravity * dt;
+    projectile.x += projectile.vx * dt;
+    projectile.y += projectile.vy * dt;
+  }
+
+  bool walk(PlayerState player, TerrainMask terrain, int direction) {
+    final left = GameConfig.walkBudgetPerTurn - player.walkedThisTurn;
+    if (left <= 0) {
+      return false;
+    }
+
+    final dir = direction < 0 ? -1 : 1;
+
+    final step = math.min(
+      GameConfig.playerMoveSpeed * GameConfig.tickDt,
+      left,
+    );
+    final nextX = (player.x + dir * step).clamp(
+      GameConfig.playerRadius,
+      GameConfig.worldWidth - GameConfig.playerRadius,
+    );
+    if ((nextX - player.x).abs() < 0.001) {
+      return false;
+    }
+
+    final surface = terrain.surfaceYNear(
+      nextX.round(),
+      player.y,
+      maxClimb: GameConfig.maxClimbPx,
+    );
+    if (surface >= terrain.height) {
+      player.walkedThisTurn += (nextX - player.x).abs();
+      player.x = nextX;
+      return true;
+    }
+
+    final standY = surface - GameConfig.playerRadius;
+    final climb = player.y - standY;
+    if (climb > GameConfig.maxClimbPx) {
+      return false;
+    }
+
+    player.walkedThisTurn += (nextX - player.x).abs();
+    player.x = nextX;
+    if (climb > 0) {
+      player.y = standY;
+    }
+    return true;
+  }
+
+  void applyGravity(PlayerState player, TerrainMask terrain) {
+    final surface = terrain.surfaceYNear(
+      player.x.round(),
+      player.y,
+      maxClimb: GameConfig.maxClimbPx,
+    );
+    player.y += GameConfig.gravity * GameConfig.tickDt;
+    if (surface >= terrain.height) {
+      return;
+    }
+    final standY = surface - GameConfig.playerRadius;
+    if (player.y > standY) {
+      player.y = standY;
+    }
+  }
+}
