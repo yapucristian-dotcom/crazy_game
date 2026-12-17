@@ -37,6 +37,7 @@ class GameScreen extends StatefulWidget {
     this.onCancelVoice,
     this.onSendVoice,
     this.onMatchEnded,
+    this.mostrarCartelFin = true,
   });
 
   final GameSession? session;
@@ -52,6 +53,10 @@ class GameScreen extends StatefulWidget {
   final VoidCallback? onCancelVoice;
   final VoidCallback? onSendVoice;
   final VoidCallback? onMatchEnded;
+
+  /// En sala el resultado es la tarjeta de la app. El cartel del juego
+  /// quedaría debajo y se verían dos pantallas de fin.
+  final bool mostrarCartelFin;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -412,7 +417,7 @@ class _GameScreenState extends State<GameScreen> {
                 ),
               ],
             ),
-            if (_session.state.phase == TurnPhase.gameOver)
+            if (widget.mostrarCartelFin && _session.state.phase == TurnPhase.gameOver)
               GameOverBanner(
                 state: _session.state,
                 onPlayAgain: widget.allowRestart

@@ -20,13 +20,21 @@ class SnapshotGameSession implements GameSession {
     required this.localPlayerId,
     this.onLocalInput,
     this.ssSiempre = false,
+    this.semillaEsperada,
   }) : _seats = seats {
     _state = _lobbyState(seats);
+    if (semillaEsperada != null) {
+      _state.semilla = semillaEsperada!;
+    }
   }
 
   final List<MatchSeat> _seats;
   final PlayerId localPlayerId;
   final bool ssSiempre;
+
+  /// Semilla de esta partida. La sala la cambia al empezar otra: un snapshot
+  /// con otra semilla es la ronda anterior y no se puede pintar encima.
+  final int? semillaEsperada;
   final void Function(GameEvent event)? onLocalInput;
   final TerrainSystem _terrain = TerrainSystem();
   final PhysicsSystem _physics = PhysicsSystem();
@@ -206,6 +214,12 @@ class SnapshotGameSession implements GameSession {
   }
 
   void ingestSnapshot(Map<String, dynamic> json) {
+    final semilla = _readInt(json['seed']);
+    if (semillaEsperada != null &&
+        semilla != null &&
+        semilla != semillaEsperada) {
+      return;
+    }
     final tick = _readInt(json['tick']);
     final carveTotal = _readInt(json['carveTotal']);
     // Una ronda nueva arranca el reloj cerca de cero y sin cráteres. Un estado

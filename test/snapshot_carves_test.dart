@@ -127,6 +127,34 @@ void main() {
     expect(invitado.sueloPendiente, isTrue);
   });
 
+  test('Un snapshot de la partida anterior no pisa la ronda nueva', () {
+    final invitado = SnapshotGameSession(
+      seats: const [
+        MatchSeat(id: PlayerId.player1, team: 0),
+        MatchSeat(id: _rival, team: 1),
+      ],
+      localPlayerId: _rival,
+      semillaEsperada: 22,
+    );
+    final vieja = _estadoAnfitrion(40)
+      ..tick = 8000
+      ..semilla = 7;
+    invitado.ingestSnapshot(vieja.toSnapshot());
+    expect(invitado.state.tick, 0);
+    expect(invitado.state.carves, isEmpty);
+
+    final nueva = _estadoAnfitrion(0)
+      ..tick = 400
+      ..semilla = 22;
+    invitado.ingestSnapshot(nueva.toSnapshot());
+    expect(invitado.state.tick, 400);
+    expect(invitado.state.carves, isEmpty);
+
+    invitado.ingestSnapshot(vieja.toSnapshot());
+    expect(invitado.state.tick, 400);
+    expect(invitado.state.semilla, 22);
+  });
+
   test('Un estado atrasado de la misma partida no cambia el mapa', () {
     final invitado = _sesionInvitado();
     final actual = _estadoAnfitrion(3)

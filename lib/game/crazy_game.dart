@@ -75,7 +75,6 @@ class CrazyGame extends FlameGame {
       GameAssets.explosionHoja,
       GameAssets.items,
       GameAssets.trozos,
-      GameAssets.craterBorde,
       if (CargarMapa.conocido(mapaInicial)) ...[
         GameAssets.capa(mapaInicial!, 'sky'),
         GameAssets.capa(mapaInicial, 'far'),
@@ -146,14 +145,6 @@ class CrazyGame extends FlameGame {
               frameSize: GameAssets.explosionHojaFrame,
             ),
         ],
-      ),
-      BordeCraterComponent(
-        session: session,
-        borde: _sheetSprite(
-          GameAssets.craterBorde,
-          frame: 0,
-          frameSize: 48,
-        ),
       ),
       TrozosComponent(
         session: session,

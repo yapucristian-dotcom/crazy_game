@@ -8,29 +8,6 @@ import '../assets/game_assets.dart';
 import '../config/game_config.dart';
 import '../core/session/game_session.dart';
 
-/// Borde oscuro encima de cada cráter. El agujero ya está en la máscara.
-class BordeCraterComponent extends Component {
-  BordeCraterComponent({required this.session, required this.borde})
-      : super(priority: 1);
-
-  final GameSession session;
-  final Sprite borde;
-  final Paint _paint = RetroTheme.pixelPaint();
-
-  @override
-  void render(Canvas canvas) {
-    for (final crater in session.state.carves) {
-      final lado = crater.r * 2;
-      borde.render(
-        canvas,
-        position: Vector2(crater.x - crater.r, crater.y - crater.r),
-        size: Vector2.all(lado),
-        overridePaint: _paint,
-      );
-    }
-  }
-}
-
 /// Trozos de tierra que salen al estallar. Solo decoración.
 class TrozosComponent extends Component {
   TrozosComponent({required this.session, required this.frames})

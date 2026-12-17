@@ -23,9 +23,12 @@ class RetratoMobile extends StatelessWidget {
           width: lado,
           height: lado,
           child: ClipRect(
-            child: Align(
+            child: OverflowBox(
               alignment: Alignment.centerLeft,
-              widthFactor: 1 / 6,
+              minWidth: lado * 6,
+              maxWidth: lado * 6,
+              minHeight: lado,
+              maxHeight: lado,
               child: Image.asset(
                 'packages/crazy_game/${GameAssets.mobile(id)}',
                 width: lado * 6,
