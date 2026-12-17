@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:crazy_game/game/config/game_config.dart';
+import 'package:crazy_game/game/core/models/mobile_catalogo.dart';
 import 'package:crazy_game/game/core/models/player_state.dart';
 import 'package:crazy_game/game/core/models/terrain_mask.dart';
 import 'package:crazy_game/game/core/systems/physics_system.dart';
@@ -90,5 +91,32 @@ void main() {
     expect(player.x, x);
     expect(player.facing, -1);
     expect(GameConfig.radToDeg(player.angleRad), closeTo(135, 0.01));
+  });
+
+  test('En una cuesta el cuerpo se inclina y el arco de tiro gira con ella', () {
+    final terreno = TerrainMask(width: 80, height: 80);
+    for (var x = 0; x < 80; x++) {
+      final techo = 50 - x ~/ 2;
+      for (var y = techo; y < 80; y++) {
+        terreno.setSolid(x, y, true);
+      }
+    }
+    final suelo = terreno.surfaceYNear(40, 40, maxClimb: 6);
+    final jugador = PlayerState(
+      id: PlayerId.player1,
+      x: 40,
+      y: suelo - GameConfig.playerRadius,
+      hp: 100,
+      angleRad: GameConfig.degToRad(45),
+      facing: 1,
+    );
+    final fisica = PhysicsSystem();
+    fisica.asentarPendiente(jugador, terreno);
+
+    expect(jugador.pendiente, lessThan(-0.2));
+    expect(CatalogoMobiles.anguloUniversal(jugador), greaterThan(55));
+
+    fisica.face(jugador, -1);
+    expect(CatalogoMobiles.anguloUniversal(jugador), lessThan(40));
   });
 }

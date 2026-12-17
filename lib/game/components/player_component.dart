@@ -135,6 +135,11 @@ class PlayerComponent extends PositionComponent {
             ? CatPose.walk
             : CatPose.idle;
 
+    final centro = Offset(size.x / 2, size.y - GameConfig.playerRadius);
+    canvas.save();
+    canvas.translate(centro.dx, centro.dy);
+    canvas.rotate(player.pendiente);
+    canvas.translate(-centro.dx, -centro.dy);
     final hoja = _hoja(player.mobile);
     if (hoja != null) {
       final frame = !player.isAlive
@@ -171,6 +176,7 @@ class PlayerComponent extends PositionComponent {
       );
       canvas.restore();
     }
+    canvas.restore();
 
     if (player.isAlive) {
       _drawBarrel(canvas, player.angleRad);

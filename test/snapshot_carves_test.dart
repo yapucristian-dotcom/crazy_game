@@ -155,6 +155,88 @@ void main() {
     expect(invitado.state.semilla, 22);
   });
 
+  test('Un estado completo atrasado cierra el hueco sin retrasar el reloj', () {
+    final anfitrion = _estadoAnfitrion(2)..tick = 100;
+    final invitado = _sesionInvitado();
+    invitado.ingestSnapshot(anfitrion.toDeltaSnapshot());
+
+    for (var i = 0; i < GameState.carvesPorSnapshot + 6; i++) {
+      anfitrion.carves.add(TerrainCarve(x: 200.0 + i * 9, y: 300, r: 26));
+    }
+    anfitrion.tick = 200;
+    invitado.ingestSnapshot(anfitrion.toDeltaSnapshot());
+
+    expect(invitado.necesitaEstadoCompleto, isTrue);
+    expect(invitado.state.carves.length, 2);
+    expect(invitado.state.tick, 200);
+
+    final completo = anfitrion.toSnapshot();
+    completo['tick'] = 180;
+    invitado.ingestSnapshot(completo);
+
+    expect(invitado.necesitaEstadoCompleto, isFalse);
+    expect(invitado.state.carves.length, anfitrion.carves.length);
+    expect(invitado.state.tick, 200);
+  });
+
+  test('Un estado completo mas corto no da el hueco por cerrado', () {
+    final anfitrion = _estadoAnfitrion(2)..tick = 100;
+    final invitado = _sesionInvitado();
+    invitado.ingestSnapshot(anfitrion.toDeltaSnapshot());
+
+    for (var i = 0; i < GameState.carvesPorSnapshot + 6; i++) {
+      anfitrion.carves.add(TerrainCarve(x: 200.0 + i * 9, y: 300, r: 26));
+    }
+    anfitrion.tick = 200;
+    invitado.ingestSnapshot(anfitrion.toDeltaSnapshot());
+    expect(invitado.necesitaEstadoCompleto, isTrue);
+
+    final corto = _estadoAnfitrion(2)..tick = 150;
+    invitado.ingestSnapshot(corto.toSnapshot());
+
+    expect(invitado.necesitaEstadoCompleto, isTrue);
+    expect(invitado.state.carves.length, 2);
+    expect(invitado.state.tick, 200);
+  });
+
+  test('El borrador del servidor no pisa la partida', () {
+    final invitado = _sesionInvitado();
+    final actual = _estadoAnfitrion(3)..tick = 40;
+    invitado.ingestSnapshot(actual.toSnapshot());
+
+    invitado.ingestSnapshot({
+      'fase': 'en_juego',
+      'semilla': 9,
+      'jugadores': <Object>[],
+    });
+
+    expect(invitado.state.tick, 40);
+    expect(invitado.state.carves.length, 3);
+    expect(invitado.state.phase, TurnPhase.idleTurn);
+  });
+
+  test('El fin se queda aunque llegue un vuelo con el reloj por delante', () {
+    final invitado = _sesionInvitado();
+    final vuelo = _estadoAnfitrion(1)
+      ..tick = 500
+      ..phase = TurnPhase.projectileFlight;
+    invitado.ingestSnapshot(vuelo.toSnapshot());
+    expect(invitado.state.phase, TurnPhase.projectileFlight);
+
+    final fin = _estadoAnfitrion(1)
+      ..tick = 490
+      ..phase = TurnPhase.gameOver;
+    invitado.ingestSnapshot(fin.toSnapshot());
+    expect(invitado.state.phase, TurnPhase.gameOver);
+
+    final rezagado = _estadoAnfitrion(1)
+      ..tick = 500
+      ..phase = TurnPhase.projectileFlight;
+    invitado.ingestSnapshot(rezagado.toSnapshot());
+
+    expect(invitado.state.phase, TurnPhase.gameOver);
+  });
+
   test('Un estado atrasado de la misma partida no cambia el mapa', () {
     final invitado = _sesionInvitado();
     final actual = _estadoAnfitrion(3)

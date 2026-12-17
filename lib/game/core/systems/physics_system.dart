@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../../config/game_config.dart';
 import '../models/game_state.dart';
+import '../models/mobile_catalogo.dart';
 import '../models/player_state.dart';
 import '../models/projectile_state.dart';
 import '../models/terrain_mask.dart';
@@ -19,17 +20,46 @@ class PhysicsSystem {
     }
     for (final player in state.players) {
       applyGravity(player, state.terrain);
+      asentarPendiente(player, state.terrain);
     }
   }
 
-  /// Espeja el cañón al cambiar de lado: 45° derecha ↔ 45° izquierda.
+  /// Espeja el cañón al cambiar de lado: 45° sobre el suelo a un lado
+  /// sigue siendo 45° sobre el suelo al otro.
   void face(PlayerState player, int direction) {
     final dir = direction < 0 ? -1 : 1;
     if (player.facing == dir) {
       return;
     }
+    final relativo = CatalogoMobiles.anguloRelativo(player);
     player.facing = dir;
-    player.angleRad = math.pi - player.angleRad;
+    CatalogoMobiles.fijarAnguloRelativo(player, relativo);
+  }
+
+  /// Apoya el cuerpo en la cuesta y mueve el arco de tiro con ella.
+  /// El ángulo que eligió el jugador (sobre el mobile) no cambia.
+  void asentarPendiente(PlayerState player, TerrainMask terrain) {
+    final enElAire = _enElAire(player, terrain);
+    final nueva = enElAire ? 0.0 : terrain.pendienteEn(player.x, player.y);
+    if ((nueva - player.pendiente).abs() < 0.01) {
+      return;
+    }
+    final relativo = CatalogoMobiles.anguloRelativo(player);
+    player.pendiente = nueva;
+    CatalogoMobiles.fijarAnguloRelativo(player, relativo);
+  }
+
+  bool _enElAire(PlayerState player, TerrainMask terrain) {
+    final surface = terrain.surfaceYNear(
+      player.x.round(),
+      player.y,
+      maxClimb: GameConfig.maxClimbPx,
+    );
+    if (surface >= terrain.height) {
+      return true;
+    }
+    final standY = surface - GameConfig.playerRadius;
+    return standY - player.y > 2;
   }
 
   void integrateProjectile(

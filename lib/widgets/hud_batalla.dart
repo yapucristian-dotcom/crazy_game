@@ -28,7 +28,7 @@ class HudBatalla extends StatelessWidget {
     final state = session.state;
     final yo = state.tryPlayerById(controlado) ?? state.activePlayer;
     final mobile = CatalogoMobiles.de(yo.mobile);
-    final angulo = CatalogoMobiles.anguloRelativo(yo).round();
+    final angulo = CatalogoMobiles.anguloUniversal(yo).round();
     final viento = state.wind;
     final flecha = viento < -0.5 ? '←' : viento > 0.5 ? '→' : '·';
     final ultimo = yo.lastPower == null ? '—' : '${(yo.lastPower! * 100).round()}';

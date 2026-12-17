@@ -181,16 +181,26 @@ class CatalogoMobiles {
     return ovillotanque;
   }
 
-  static double anguloRelativo(PlayerState jugador) {
+  /// Grados del cañón respecto al horizonte. 45° es siempre la misma
+  /// dirección en el mapa, en llano o en una cuesta.
+  static double anguloUniversal(PlayerState jugador) {
     final grados = GameConfig.radToDeg(jugador.angleRad);
     return jugador.facing >= 0 ? grados : 180 - grados;
+  }
+
+  /// Recorrido del cañón sobre el cuerpo. Sirve para no salir del arco
+  /// del mobile cuando el suelo se inclina.
+  static double anguloRelativo(PlayerState jugador) {
+    final grados = GameConfig.radToDeg(jugador.angleRad);
+    final suelo = GameConfig.radToDeg(jugador.pendiente);
+    return jugador.facing >= 0 ? grados + suelo : 180 - grados - suelo;
   }
 
   static void fijarAnguloRelativo(PlayerState jugador, double relativo) {
     final rango = de(jugador.mobile).angulo;
     final clamped = relativo.clamp(rango.min, rango.max);
-    jugador.angleRad = GameConfig.degToRad(
-      jugador.facing >= 0 ? clamped : 180 - clamped,
-    );
+    final suelo = GameConfig.radToDeg(jugador.pendiente);
+    final mundo = jugador.facing >= 0 ? clamped - suelo : 180 - clamped - suelo;
+    jugador.angleRad = GameConfig.degToRad(mundo);
   }
 }

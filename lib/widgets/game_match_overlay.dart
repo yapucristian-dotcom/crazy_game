@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../game/config/game_config.dart';
 import '../game/core/models/game_state.dart';
 import '../theme/retro_theme.dart';
 
@@ -95,9 +94,9 @@ class GameRoster extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 140),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: RetroColors.rosterFill,
+            color: const Color(0x44101A33),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: RetroColors.rosterLine, width: 1.2),
+            border: Border.all(color: const Color(0x55FFC94D), width: 1.2),
           ),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
@@ -165,9 +164,8 @@ class _RosterRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ratio = (hp / GameConfig.maxHp).clamp(0.0, 1.0);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: 3),
       child: Row(
         children: [
           if (active)
@@ -175,8 +173,7 @@ class _RosterRow extends StatelessWidget {
           else
             const SizedBox(width: 10),
           const SizedBox(width: 2),
-          SizedBox(
-            width: 34,
+          Expanded(
             child: Text(
               name,
               maxLines: 1,
@@ -187,46 +184,20 @@ class _RosterRow extends StatelessWidget {
                 fontWeight: active ? FontWeight.w900 : FontWeight.w700,
                 color: alive ? color : const Color(0x88AAAAAA),
                 decoration: alive ? null : TextDecoration.lineThrough,
+                shadows: RetroTheme.outlineShadows(),
               ),
             ),
           ),
           const SizedBox(width: 4),
-          Expanded(
-            child: Container(
-              height: 6,
-              decoration: BoxDecoration(
-                color: RetroColors.hpBack,
-                borderRadius: BorderRadius.circular(2),
-                border: Border.all(color: const Color(0xFF000000), width: 0.8),
-              ),
-              child: alive
-                  ? Align(
-                      alignment: Alignment.centerLeft,
-                      child: FractionallySizedBox(
-                        widthFactor: ratio,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: RetroColors.hpColor(ratio),
-                            borderRadius: BorderRadius.circular(1.5),
-                          ),
-                        ),
-                      ),
-                    )
-                  : null,
-            ),
-          ),
-          const SizedBox(width: 4),
-          SizedBox(
-            width: 18,
-            child: Text(
-              alive ? '${hp.round()}' : 'KO',
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                fontSize: 8,
-                height: 1,
-                fontWeight: FontWeight.bold,
-                color: alive ? const Color(0xFFF5F5F5) : const Color(0x88AAAAAA),
-              ),
+          Text(
+            alive ? '${hp.round()}' : 'KO',
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontSize: 8,
+              height: 1,
+              fontWeight: FontWeight.bold,
+              color: alive ? const Color(0xFFF5F5F5) : const Color(0x88AAAAAA),
+              shadows: RetroTheme.outlineShadows(),
             ),
           ),
         ],

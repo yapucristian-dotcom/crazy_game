@@ -46,6 +46,7 @@ class PlayerState {
     required this.hp,
     required this.angleRad,
     required this.facing,
+    this.pendiente = 0,
     this.team = 0,
     this.displayName,
     this.walking = false,
@@ -80,6 +81,11 @@ class PlayerState {
 
   /// 0 = derecha, π = izquierda. El cañón apunta hacia arriba entre esos extremos.
   double angleRad;
+
+  /// Giro del suelo bajo los pies, en radianes de pantalla (positivo = horario).
+  /// Cuesta arriba a la derecha sale negativo. El cuerpo y el arco de tiro
+  /// se apoyan en este valor.
+  double pendiente;
 
   /// 1 = mira a la derecha, -1 = mira a la izquierda.
   int facing;
@@ -154,6 +160,7 @@ class PlayerState {
         // Cuatro decimales de radian son seis milesimas de grado: de sobra
         // para que la mira se vea igual en las dos pantallas.
         'angle': GameConfig.netRound(angleRad, places: 4),
+        'slope': GameConfig.netRound(pendiente, places: 4),
         'facing': facing,
         'walking': walking,
         'walked': walkedThisTurn,
@@ -200,6 +207,7 @@ class PlayerState {
       x = (json['x'] as num?)?.toDouble() ?? x;
       y = (json['y'] as num?)?.toDouble() ?? y;
       angleRad = (json['angle'] as num?)?.toDouble() ?? angleRad;
+      pendiente = (json['slope'] as num?)?.toDouble() ?? pendiente;
       facing = (json['facing'] as num?)?.toInt() ?? facing;
       walking = json['walking'] == true;
       walkedThisTurn = (json['walked'] as num?)?.toDouble() ?? walkedThisTurn;

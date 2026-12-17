@@ -233,10 +233,39 @@ class SnapshotGameSession implements GameSession {
         carveTotal < _state.carves.length) {
       _reiniciarVista();
     }
+    // Un estado sin fase es el borrador del servidor (semilla y asientos),
+    // no la simulación. Aplicarlo borraba la bala y el final de la partida.
+    final phaseName = json['phase'];
+    if (phaseName is! String) {
+      return;
+    }
+    final esFin = phaseName == TurnPhase.gameOver.name;
+    // Ya vimos el final. Un vuelo que salió antes y llega ahora no puede
+    // reabrir el turno.
+    if (_state.phase == TurnPhase.gameOver && !esFin) {
+      return;
+    }
+    final tickViejo = tick != null && tick < _ultimoTick;
+    // Quien acaba de entrar pide el historial completo, pero el socket ya va
+    // por delante y el HTTP llega con un reloj menor. Si lo tiramos entero,
+    // el hueco no se cierra y el cliente se queda bajando el mapa a 80 ms:
+    // la caminata se ve lenta y el final tarda en pintarse. Solo un estado
+    // con el historial desde el primer cráter puede cerrar ese hueco.
+    if (_huecoEnCrateres && tickViejo && !esFin) {
+      final base = _readInt(json['carveBase']) ?? 0;
+      final crudo = json['carves'];
+      final total = crudo is List ? base + crudo.length : 0;
+      if (base == 0 && total > _state.carves.length) {
+        _aplicarCrateres(json);
+        _notify();
+      }
+      return;
+    }
     // Un GET que salio antes del disparo no puede borrar el proyectil que
     // ya estamos pintando. DragonBound hace lo mismo: se ignora el estado
-    // mas viejo que lo que el cliente ya vio.
-    if (tick != null && tick < _ultimoTick) {
+    // mas viejo que lo que el cliente ya vio. El fin sí se acepta: si no,
+    // un paquete de vuelo más nuevo deja al invitado sin ver el resultado.
+    if (tickViejo && !esFin) {
       return;
     }
     if (_prediciendoDisparo && !_anfitrionYaDisparo(json)) {
@@ -248,7 +277,10 @@ class SnapshotGameSession implements GameSession {
       }
       _prediciendoDisparo = false;
     }
-    if (tick != null) {
+    // El fin puede llegar con un reloj menor que el último vuelo. No
+    // retrocedemos la marca: un paquete de vuelo rezagado no debe reabrir
+    // la partida encima del resultado.
+    if (tick != null && tick >= _ultimoTick) {
       _ultimoTick = tick;
     }
     if (_anfitrionYaDisparo(json)) {

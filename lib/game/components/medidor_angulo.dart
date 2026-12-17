@@ -33,7 +33,7 @@ class MedidorAngulo extends PositionComponent {
     if (!jugador.isAlive) {
       return;
     }
-    final etiqueta = '${CatalogoMobiles.anguloRelativo(jugador).round()}°';
+    final etiqueta = '${CatalogoMobiles.anguloUniversal(jugador).round()}°';
     final texto = TextPainter(
       text: TextSpan(
         text: etiqueta,

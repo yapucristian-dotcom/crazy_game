@@ -38,6 +38,7 @@ class GameScreen extends StatefulWidget {
     this.onSendVoice,
     this.onMatchEnded,
     this.mostrarCartelFin = true,
+    this.seguirEnFondo = false,
   });
 
   final GameSession? session;
@@ -57,6 +58,10 @@ class GameScreen extends StatefulWidget {
   /// En sala el resultado es la tarjeta de la app. El cartel del juego
   /// quedaría debajo y se verían dos pantallas de fin.
   final bool mostrarCartelFin;
+
+  /// El anfitrión sigue simulando aunque la pantalla esté apagada o el
+  /// jugador haya minimizado la app.
+  final bool seguirEnFondo;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -82,7 +87,11 @@ class _GameScreenState extends State<GameScreen> {
     _sfx.attach();
     _bgm = BgmController();
     _bgm.attach();
-    _game = CrazyGame(session: _session, startOnLoad: widget.startOnLoad);
+    _game = CrazyGame(
+      session: _session,
+      startOnLoad: widget.startOnLoad,
+      seguirEnFondo: widget.seguirEnFondo,
+    );
   }
 
   @override

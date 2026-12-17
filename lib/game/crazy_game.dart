@@ -1,3 +1,5 @@
+import 'dart:async' as async;
+
 import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
@@ -32,8 +34,11 @@ import 'core/session/snapshot_game_session.dart';
 ///
 /// Lee [GameSession.state] y emite [Tick] a 60 Hz. No decide reglas.
 class CrazyGame extends FlameGame {
-  CrazyGame({required this.session, this.startOnLoad = true})
-      : super(
+  CrazyGame({
+    required this.session,
+    this.startOnLoad = true,
+    this.seguirEnFondo = false,
+  }) : super(
           camera: CameraComponent.withFixedResolution(
             width: GameConfig.viewWidth.toDouble(),
             height: GameConfig.viewHeight.toDouble(),
@@ -44,6 +49,13 @@ class CrazyGame extends FlameGame {
 
   final GameSession session;
   final bool startOnLoad;
+
+  /// El anfitrión simula la partida. Si el celular se minimiza, Flame deja
+  /// de pintar, pero el reloj tiene que seguir para que los demás no se
+  /// queden congelados.
+  final bool seguirEnFondo;
+  async.Timer? _relojFondo;
+  DateTime? _ultimoFondo;
   late final TerrainComponent _terrain;
   late final ShotCamera _shotCamera;
   double _tickAccumulator = 0;
@@ -249,6 +261,60 @@ class CrazyGame extends FlameGame {
   }
 
   @override
+  void lifecycleStateChange(AppLifecycleState state) {
+    super.lifecycleStateChange(state);
+    if (!seguirEnFondo) {
+      return;
+    }
+    final enFondo = state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached;
+    if (enFondo) {
+      _arrancarRelojFondo();
+    } else {
+      _pararRelojFondo();
+    }
+  }
+
+  void _arrancarRelojFondo() {
+    if (_relojFondo != null) {
+      return;
+    }
+    _ultimoFondo = DateTime.now();
+    _relojFondo = async.Timer.periodic(const Duration(milliseconds: 16), (_) {
+      final ahora = DateTime.now();
+      final anterior = _ultimoFondo ?? ahora;
+      _ultimoFondo = ahora;
+      _avanzar(ahora.difference(anterior));
+    });
+  }
+
+  /// Avanza la simulación el tiempo real que pasó sin pantalla. Un corte
+  /// largo del sistema no se recupera de golpe: como mucho un cuarto de
+  /// segundo, para no saltar la partida.
+  void _avanzar(Duration transcurrido) {
+    var deuda = transcurrido.inMicroseconds / 1000000;
+    if (deuda > 0.25) {
+      deuda = 0.25;
+    }
+    while (deuda >= GameConfig.tickDt) {
+      session.apply(const Tick());
+      deuda -= GameConfig.tickDt;
+    }
+  }
+
+  /// Lo usa la prueba para comprobar que el reloj sigue sin la pantalla.
+  bool get relojFondoActivo => _relojFondo != null;
+
+  void avanzarEnFondo(Duration transcurrido) => _avanzar(transcurrido);
+
+  void _pararRelojFondo() {
+    _relojFondo?.cancel();
+    _relojFondo = null;
+    _ultimoFondo = null;
+  }
+
+  @override
   void update(double dt) {
     final frameDt = dt > 0.05 ? 0.05 : dt;
     _tickAccumulator += frameDt;
@@ -287,6 +353,7 @@ class CrazyGame extends FlameGame {
 
   @override
   void onRemove() {
+    _pararRelojFondo();
     session.removeListener(_onSessionChanged);
     super.onRemove();
   }

@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../../config/game_config.dart';
+
 /// Máscara de ocupación del escenario: 1 byte por celda (sólido / aire).
 ///
 /// Es la fuente de verdad del terreno. El dibujo y las explosiones leen y
@@ -213,5 +215,56 @@ class TerrainMask {
       }
     }
     return height;
+  }
+
+  /// Ángulo del suelo bajo [x], en radianes de pantalla.
+  /// Positivo si la cuesta baja hacia la derecha. Cero si no hay suelo cerca.
+  double pendienteEn(double x, double desdeY) {
+    final base = surfaceYNear(
+      x.round(),
+      desdeY,
+      maxClimb: GameConfig.maxClimbPx,
+    );
+    if (base >= height) {
+      return 0;
+    }
+    const paso = 8;
+    final izquierda = _techoCerca((x - paso).round(), base);
+    final derecha = _techoCerca((x + paso).round(), base);
+    if (izquierda == null || derecha == null) {
+      return 0;
+    }
+    final angulo = math.atan2(derecha - izquierda, paso * 2);
+    const limite = 50 * math.pi / 180;
+    return angulo.clamp(-limite, limite);
+  }
+
+  /// Techo de la columna más cercano a [referencia], para leer la pendiente
+  /// sin saltar a un techo lejano.
+  int? _techoCerca(int x, int referencia) {
+    if (x < 0 || x >= width) {
+      return null;
+    }
+    final inicio = referencia.clamp(0, height - 1);
+    int? mejor;
+    var distancia = 29;
+    for (var d = 0; d <= 28; d++) {
+      for (final y in [inicio - d, inicio + d]) {
+        if (y < 0 || y >= height || !isSolid(x, y)) {
+          continue;
+        }
+        if (y > 0 && isSolid(x, y - 1)) {
+          continue;
+        }
+        if (d < distancia) {
+          distancia = d;
+          mejor = y;
+        }
+      }
+      if (mejor != null && d > distancia) {
+        break;
+      }
+    }
+    return mejor;
   }
 }
