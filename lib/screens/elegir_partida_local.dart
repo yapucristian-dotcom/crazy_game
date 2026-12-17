@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../game/core/models/mobile_catalogo.dart';
+import '../game/core/models/nombres_mapa.dart';
 import '../game/core/models/player_state.dart';
 import '../game/core/session/local_game_session.dart';
 import '../theme/retro_theme.dart';
+import '../widgets/vista_previa_mapa.dart';
 import 'game_screen.dart';
 
 /// Antes de la partida local: mapa y mobile de cada jugador.
@@ -15,7 +17,7 @@ class ElegirPartidaLocal extends StatefulWidget {
 }
 
 class _ElegirPartidaLocalState extends State<ElegirPartidaLocal> {
-  String _mapa = 'bahia_bigote';
+  String _mapa = NombresMapa.crazy;
   String _naranja = 'ovillotanque';
   String _azul = 'pezcohete';
 
@@ -32,6 +34,11 @@ class _ElegirPartidaLocalState extends State<ElegirPartidaLocal> {
             spacing: 8,
             children: [
               ChoiceChip(
+                label: const Text('Crazy'),
+                selected: _mapa == NombresMapa.crazy,
+                onSelected: (_) => setState(() => _mapa = NombresMapa.crazy),
+              ),
+              ChoiceChip(
                 label: const Text('Bahía Bigote'),
                 selected: _mapa == 'bahia_bigote',
                 onSelected: (_) => setState(() => _mapa = 'bahia_bigote'),
@@ -43,6 +50,8 @@ class _ElegirPartidaLocalState extends State<ElegirPartidaLocal> {
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          VistaPreviaMapa(mapa: _mapa),
           const SizedBox(height: 16),
           _fila('Naranja', _naranja, (id) => setState(() => _naranja = id)),
           const SizedBox(height: 12),

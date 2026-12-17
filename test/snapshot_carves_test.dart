@@ -124,5 +124,28 @@ void main() {
 
     expect(invitado.state.tick, 12);
     expect(invitado.state.carves.length, 0);
+    expect(invitado.sueloPendiente, isTrue);
+  });
+
+  test('Un estado atrasado de la misma partida no cambia el mapa', () {
+    final invitado = _sesionInvitado();
+    final actual = _estadoAnfitrion(3)
+      ..tick = 4000
+      ..mapId = 'bahia_bigote';
+    invitado.ingestSnapshot(actual.toSnapshot());
+    invitado.instalarTerreno(
+      TerrainMask.flatGround(width: 1800, height: 900, groundTopY: 600),
+    );
+    expect(invitado.state.terrain.width, 1800);
+
+    final atrasado = _estadoAnfitrion(1)
+      ..tick = 3500
+      ..mapId = 'bahia_bigote';
+    invitado.ingestSnapshot(atrasado.toSnapshot());
+
+    expect(invitado.state.tick, 4000);
+    expect(invitado.state.terrain.width, 1800);
+    expect(invitado.state.carves.length, 3);
+    expect(invitado.sueloPendiente, isFalse);
   });
 }

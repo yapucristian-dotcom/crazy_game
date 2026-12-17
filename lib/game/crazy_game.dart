@@ -51,6 +51,7 @@ class CrazyGame extends FlameGame {
   int _seenCarves = 0;
   String? _mapaPintado;
   bool _montandoMapa = false;
+  bool _repetirSuelo = false;
   final List<Component> _fondoViejo = [];
 
   @override
@@ -224,8 +225,14 @@ class CrazyGame extends FlameGame {
     );
   }
 
-  Future<void> _montarTarde(String mapa) async {
-    if (_montandoMapa || mapa == _mapaPintado) {
+  Future<void> _montarTarde(String mapa, {bool forzar = false}) async {
+    if (_montandoMapa) {
+      if (forzar) {
+        _repetirSuelo = true;
+      }
+      return;
+    }
+    if (!forzar && mapa == _mapaPintado) {
       return;
     }
     _montandoMapa = true;
@@ -234,12 +241,19 @@ class CrazyGame extends FlameGame {
       if (suelo == null) {
         return;
       }
+      final yaPintado = _mapaPintado == mapa;
       _mapaPintado = mapa;
       _terrain.usarSuelo(suelo.pixeles);
       _aplicarSuelo(suelo);
-      await _ponerCapas(mapa);
+      if (!yaPintado) {
+        await _ponerCapas(mapa);
+      }
     } finally {
       _montandoMapa = false;
+      if (_repetirSuelo) {
+        _repetirSuelo = false;
+        await _montarTarde(mapa, forzar: true);
+      }
     }
   }
 
@@ -300,6 +314,14 @@ class CrazyGame extends FlameGame {
 
   void _onSessionChanged() {
     final state = session.state;
+    final vista = session;
+    if (vista is SnapshotGameSession && vista.sueloPendiente) {
+      vista.consumirSueloPendiente();
+      final mapa = state.mapId;
+      if (CargarMapa.conocido(mapa)) {
+        _montarTarde(mapa!, forzar: true);
+      }
+    }
     _terrain.useMask(state.terrain);
     final mapa = state.mapId;
     if (CargarMapa.conocido(mapa) && mapa != _mapaPintado && !_montandoMapa) {
@@ -323,12 +345,8 @@ class CrazyGame extends FlameGame {
 
   void _addClouds() {
     world.addAll([
-      CloudComponent(position: Vector2(160, 62), pixelSize: 4, speed: 7),
-      CloudComponent(position: Vector2(420, 40), pixelSize: 3.2, speed: 5),
-      CloudComponent(position: Vector2(640, 90), pixelSize: 2.4, speed: 4),
-      CloudComponent(position: Vector2(890, 48), pixelSize: 3.4, speed: 6),
-      CloudComponent(position: Vector2(1140, 120), pixelSize: 2.2, speed: 3.5),
-      CloudComponent(position: Vector2(300, 140), pixelSize: 1.8, speed: 3),
+      CloudComponent(position: Vector2(280, 46), pixelSize: 2.4, speed: 4),
+      CloudComponent(position: Vector2(860, 70), pixelSize: 2, speed: 3),
     ]);
   }
 }

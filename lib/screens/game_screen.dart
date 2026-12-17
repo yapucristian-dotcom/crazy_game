@@ -18,7 +18,6 @@ import '../widgets/game_controls.dart';
 import '../widgets/game_hud.dart';
 import '../widgets/hud_batalla.dart';
 import '../widgets/game_match_overlay.dart';
-import '../widgets/minimapa_batalla.dart';
 import '../widgets/game_over_banner.dart';
 
 /// Partida en vertical: escenario arriba, controles abajo.
@@ -72,7 +71,7 @@ class _GameScreenState extends State<GameScreen> {
   @override
   void initState() {
     super.initState();
-    _session = widget.session ?? LocalGameSession(mapa: 'bahia_bigote');
+    _session = widget.session ?? LocalGameSession(mapa: 'crazy');
     _session.addListener(_onSessionChanged);
     _sfx = SfxController(session: _session);
     _sfx.attach();
@@ -297,14 +296,7 @@ class _GameScreenState extends State<GameScreen> {
                               Positioned(
                                 right: 6,
                                 top: 6,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    GameRoster(state: _session.state),
-                                    const SizedBox(height: 6),
-                                    MinimapaBatalla(juego: _game, session: _session),
-                                  ],
-                                ),
+                                child: GameRoster(state: _session.state),
                               ),
                             ],
                           ),

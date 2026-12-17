@@ -43,6 +43,12 @@ class RetroColors {
   static const Color skyBandLow = Color(0xFFCB7FB8);
   static const Color skyBandHorizon = Color(0xFFFFB27A);
   static const Color skyGlow = Color(0xFFFFE3A6);
+
+  /// Cielo y mar del mapa Crazy: un degradado corto, sin atardecer.
+  static const Color skyCleanTop = Color(0xFF6EB6EA);
+  static const Color skyCleanBottom = Color(0xFFD4F1FF);
+  static const Color waterCleanTop = Color(0xFF6EAEF0);
+  static const Color waterCleanBottom = Color(0xFF2F6FBE);
   static const Color mountainFar = Color(0xFF7D6AB3);
   static const Color mountainMid = Color(0xFF55468F);
   static const Color mountainNear = Color(0xFF34295F);

@@ -1,6 +1,8 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:crazy_game/app.dart';
+import 'package:crazy_game/widgets/vista_previa_mapa.dart';
 
 void main() {
   testWidgets('El menú muestra el título y el botón Jugar', (tester) async {
@@ -45,5 +47,36 @@ void main() {
     await tester.tap(find.text('CRÉDITOS'));
     await tester.pumpAndSettle();
     expect(find.text('ARTE Y SONIDO'), findsOneWidget);
+  });
+
+  testWidgets('Al elegir el mapa se ve su vista previa', (tester) async {
+    await tester.pumpWidget(const CrazyApp());
+    await tester.tap(find.text('JUGAR'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(VistaPreviaMapa), findsOneWidget);
+    expect(
+      tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Crazy')).selected,
+      isTrue,
+    );
+
+    await tester.tap(find.text('Bahía Bigote'));
+    await tester.pump();
+    expect(_imagenDe('bahia_bigote_preview'), findsOneWidget);
+
+    await tester.tap(find.text('Tejados de Lima'));
+    await tester.pump();
+    expect(_imagenDe('tejados_lima_preview'), findsOneWidget);
+  });
+}
+
+Finder _imagenDe(String nombre) {
+  return find.byWidgetPredicate((widget) {
+    final image = widget;
+    if (image is! Image) {
+      return false;
+    }
+    final provider = image.image;
+    return provider is AssetImage && provider.assetName.contains(nombre);
   });
 }

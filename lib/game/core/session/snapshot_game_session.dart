@@ -45,6 +45,13 @@ class SnapshotGameSession implements GameSession {
   /// del anfitrion. Quien nos use debe pedir el estado completo.
   bool get necesitaEstadoCompleto => _huecoEnCrateres;
 
+  /// La vista volvió a la isla de respaldo porque empezó otra partida.
+  /// Hay que volver a estampar el mapa, aunque el id no haya cambiado.
+  bool get sueloPendiente => _sueloPendiente;
+  bool _sueloPendiente = false;
+
+  void consumirSueloPendiente() => _sueloPendiente = false;
+
   /// Sustituye la isla de respaldo por el suelo del mapa y vuelve a abrir
   /// los cráteres que ya llegaron del anfitrión.
   void instalarTerreno(TerrainMask terreno) {
@@ -201,10 +208,12 @@ class SnapshotGameSession implements GameSession {
   void ingestSnapshot(Map<String, dynamic> json) {
     final tick = _readInt(json['tick']);
     final carveTotal = _readInt(json['carveTotal']);
-    // Una ronda nueva arranca el reloj cerca de cero. Si aplicamos el
-    // snapshot viejo de Redis, el invitado se queda con miles de ticks y
-    // descarta todo lo de la partida siguiente (se siente lenta o congelada).
+    // Una ronda nueva arranca el reloj cerca de cero y sin cráteres. Un estado
+    // de HTTP que llega tarde tiene el reloj atrás, pero sigue en la misma
+    // partida: si lo tomáramos por ronda nueva, el mapa volvería a la isla
+    // de respaldo y el jugador se quedaría sin suelo para caminar.
     if (tick != null &&
+        tick <= GameConfig.ticksPerSecond * 2 &&
         tick < _ultimoTick &&
         carveTotal != null &&
         carveTotal < _state.carves.length) {
@@ -481,6 +490,7 @@ class SnapshotGameSession implements GameSession {
 
   void _reiniciarVista() {
     _state = _lobbyState(_seats);
+    _sueloPendiente = true;
     _ultimoTick = -1;
     _huecoEnCrateres = false;
     _prediciendoDisparo = false;
