@@ -6,7 +6,7 @@ import '../game/audio/audio_settings.dart';
 import '../game/audio/bgm_controller.dart';
 import '../theme/retro_theme.dart';
 import 'credits_screen.dart';
-import 'game_screen.dart';
+import 'elegir_partida_local.dart';
 import 'how_to_play_screen.dart';
 
 /// Menú principal: jugar, cómo se juega, créditos y salir.
@@ -73,7 +73,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                   onPressed: () {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => const GameScreen(),
+                        builder: (_) => const ElegirPartidaLocal(),
                       ),
                     );
                   },

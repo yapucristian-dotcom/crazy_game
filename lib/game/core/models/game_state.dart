@@ -75,15 +75,27 @@ class GameState {
     List<TerrainCarve>? carves,
     List<ChatLine>? chatLog,
     List<PlayerId>? turnOrder,
+    List<ProjectileState>? rafaga,
+    this.wind = 0,
+    this.mapId,
+    this.semilla = 1,
+    this.winningTeam,
+    this.turnLimitSeconds = GameConfig.turnDurationSeconds,
+    this.ssSiempre = GameConfig.ssSiempre,
+    this.turnosPorDemora = GameConfig.turnosPorDemora,
+    this.turnIndex = 0,
   }) : players = List<PlayerState>.of(players),
        carves = List<TerrainCarve>.of(carves ?? const []),
        chatLog = List<ChatLine>.of(chatLog ?? const []),
-       turnOrder = List<PlayerId>.of(turnOrder ?? const []);
+       turnOrder = List<PlayerId>.of(turnOrder ?? const []),
+       rafaga = List<ProjectileState>.of(rafaga ?? const []);
 
   TurnPhase phase;
   PlayerId activePlayerId;
   final List<PlayerState> players;
-  final TerrainMask terrain;
+
+  /// Se reemplaza al cargar un mapa más grande que la isla de respaldo.
+  TerrainMask terrain;
   ProjectileState? projectile;
   ExplosionState? explosion;
   PlayerId? winner;
@@ -94,6 +106,26 @@ class GameState {
   final List<TerrainCarve> carves;
   final List<ChatLine> chatLog;
   final List<PlayerId> turnOrder;
+
+  /// Proyectiles extra de un tiro que se abre (cardumen, caja, destello).
+  final List<ProjectileState> rafaga;
+  double wind;
+  String? mapId;
+  int semilla;
+  int? winningTeam;
+  int turnLimitSeconds;
+
+  /// Si es true, el SS no pide carga. Si es false, hace falta [GameConfig.ssUmbral].
+  bool ssSiempre;
+
+  /// Si es true, el siguiente turno es de quien menos demora acumuló al disparar.
+  bool turnosPorDemora;
+  int turnIndex;
+
+  List<ProjectileState> get enVuelo => [
+        if (projectile != null) projectile!,
+        ...rafaga,
+      ];
 
   PlayerState playerById(PlayerId id) =>
       players.firstWhere((player) => player.id == id);
@@ -124,9 +156,10 @@ class GameState {
     if (phase != TurnPhase.idleTurn) {
       return GameConfig.turnDurationSeconds;
     }
-    final left = GameConfig.turnDurationTicks - (tick - turnStartedTick);
+    final limite = turnLimitSeconds * GameConfig.ticksPerSecond;
+    final left = limite - (tick - turnStartedTick);
     final seconds = (left / GameConfig.ticksPerSecond).ceil();
-    return seconds.clamp(0, GameConfig.turnDurationSeconds);
+    return seconds.clamp(0, turnLimitSeconds);
   }
 
   List<ChatLine> get visibleChat =>
@@ -194,15 +227,16 @@ class GameState {
         'order': [for (final id in turnOrder) id.slot],
         'chat': [for (final line in visibleChat) line.toJson()],
         'players': [for (final player in players) player.toJson()],
-        'proj': projectile == null
-            ? null
-            : {
-                'x': GameConfig.netRound(projectile!.x),
-                'y': GameConfig.netRound(projectile!.y),
-                'vx': GameConfig.netRound(projectile!.vx),
-                'vy': GameConfig.netRound(projectile!.vy),
-                'owner': projectile!.owner.slot,
-              },
+        'wind': GameConfig.netRound(wind, places: 2),
+        'mapId': mapId,
+        'seed': semilla,
+        'winningTeam': winningTeam,
+        'turnLimit': turnLimitSeconds,
+        'ssAlways': ssSiempre,
+        'delayTurns': turnosPorDemora,
+        'turnIndex': turnIndex,
+        'proj': projectile?.toJson(),
+        'shots': [for (final shot in enVuelo) shot.toJson()],
         'boom': explosion == null
             ? null
             : {

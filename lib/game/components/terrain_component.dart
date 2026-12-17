@@ -12,12 +12,14 @@ import '../core/models/terrain_mask.dart';
 ///
 /// Solo se regenera cuando la máscara cambia (nueva partida o explosión).
 class TerrainComponent extends PositionComponent {
-  TerrainComponent({required TerrainMask mask})
+  TerrainComponent({required TerrainMask mask, Uint8List? suelo})
       : _mask = mask,
         super(
           size: Vector2(mask.width.toDouble(), mask.height.toDouble()),
           anchor: Anchor.topLeft,
-        );
+        ) {
+    _suelo = suelo;
+  }
 
   /// Paleta tipo GunBound: césped brillante con borde claro, tierra cálida y
   /// roca violácea al fondo, con contorno oscuro en cualquier borde.
@@ -38,6 +40,7 @@ class TerrainComponent extends PositionComponent {
   static const int _carveMargin = _grassDepth + 6;
 
   TerrainMask _mask;
+  Uint8List? _suelo;
   ui.Image? _cache;
   Uint8List? _pixels;
   bool _fullDirty = true;
@@ -54,6 +57,13 @@ class TerrainComponent extends PositionComponent {
   bool get _hasPartial => _dirtyRight >= _dirtyLeft && _dirtyBottom >= _dirtyTop;
 
   bool get _needsRebuild => _fullDirty || _hasPartial;
+
+  /// Píxeles RGBA del suelo. Donde la máscara ya no es sólida, el pixel queda
+  /// transparente y se ve el cráter.
+  void usarSuelo(Uint8List? pixeles) {
+    _suelo = pixeles;
+    markDirty();
+  }
 
   void useMask(TerrainMask mask) {
     if (identical(_mask, mask)) {
@@ -161,11 +171,12 @@ class TerrainComponent extends PositionComponent {
   Future<void> _rebuild() async {
     final pixels = _buffer();
     if (_fullDirty) {
-      _paintRegion(pixels, _mask, 0, 0, _mask.width - 1, _mask.height - 1);
+      _paintRegion(pixels, _mask, _suelo, 0, 0, _mask.width - 1, _mask.height - 1);
     } else {
       _paintRegion(
         pixels,
         _mask,
+        _suelo,
         _dirtyLeft,
         _dirtyTop,
         _dirtyRight,
@@ -197,19 +208,26 @@ class TerrainComponent extends PositionComponent {
   static void _paintRegion(
     Uint8List pixels,
     TerrainMask mask,
+    Uint8List? suelo,
     int left,
     int top,
     int right,
     int bottom,
   ) {
+    final usaSuelo = suelo != null && suelo.length == mask.width * mask.height * 4;
     for (var y = top; y <= bottom; y++) {
       for (var x = left; x <= right; x++) {
         final offset = (y * mask.width + x) * 4;
-        _writeArgb(
-          pixels,
-          offset,
-          mask.isSolid(x, y) ? _colorForCell(mask, x, y) : 0,
-        );
+        if (!mask.isSolid(x, y)) {
+          _writeArgb(pixels, offset, 0);
+        } else if (usaSuelo) {
+          pixels[offset] = suelo[offset];
+          pixels[offset + 1] = suelo[offset + 1];
+          pixels[offset + 2] = suelo[offset + 2];
+          pixels[offset + 3] = suelo[offset + 3];
+        } else {
+          _writeArgb(pixels, offset, _colorForCell(mask, x, y));
+        }
       }
     }
   }

@@ -1,55 +1,43 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
-import 'package:flame/sprite.dart';
 
 import '../../theme/retro_theme.dart';
 import '../assets/game_assets.dart';
 import '../core/session/game_session.dart';
 
-/// Bala pixel. Solo lee [GameSession.state.projectile].
-class ProjectileComponent extends PositionComponent {
+/// Dibuja cada proyectil en vuelo con la hoja de su mobile.
+class ProjectileComponent extends Component {
   ProjectileComponent({
     required this.session,
-    required List<Sprite> frames,
-  })  : spin = SpriteAnimation.spriteList(
-          frames,
-          stepTime: GameAssets.projectileStepTime,
-        ).createTicker(),
-        super(
-          size: Vector2.all(GameAssets.projectileDisplaySize),
-          anchor: Anchor.center,
-          priority: 3,
-        );
+    required this.hojas,
+  }) : super(priority: 4);
 
   final GameSession session;
-  final SpriteAnimationTicker spin;
-
+  final Map<String, List<Sprite>> hojas;
   final Paint _paint = RetroTheme.pixelPaint();
 
   @override
-  void update(double dt) {
-    super.update(dt);
-    final projectile = session.state.projectile;
-    if (projectile == null) {
-      position.setValues(-100, -100);
-      spin.reset();
-      return;
-    }
-    spin.update(dt);
-    position.setValues(projectile.x, projectile.y);
-  }
-
-  @override
   void render(Canvas canvas) {
-    if (session.state.projectile == null) {
-      return;
+    for (final tiro in session.state.enVuelo) {
+      final dueno = session.state.tryPlayerById(tiro.owner);
+      final id = dueno?.mobile ?? 'ovillotanque';
+      final hoja = hojas[id] ?? hojas['ovillotanque'];
+      if (hoja == null || hoja.isEmpty) {
+        continue;
+      }
+      final frame = hoja[(tiro.shot - 1).clamp(0, hoja.length - 1)];
+      canvas.save();
+      canvas.translate(tiro.x, tiro.y);
+      canvas.rotate(math.atan2(tiro.vy, tiro.vx));
+      frame.render(
+        canvas,
+        position: Vector2(-GameAssets.proyectilFrame / 2, -GameAssets.proyectilFrame / 2),
+        size: Vector2.all(GameAssets.proyectilFrame),
+        overridePaint: _paint,
+      );
+      canvas.restore();
     }
-    spin.getSprite().render(
-      canvas,
-      position: Vector2.zero(),
-          size: size,
-      overridePaint: _paint,
-        );
   }
 }

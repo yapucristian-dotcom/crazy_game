@@ -128,6 +128,20 @@ class TerrainMask {
     return (baseY - amplitude * hill).round();
   }
 
+  /// Sólido donde el alfa del suelo es mayor que cero. Un byte por celda.
+  factory TerrainMask.fromAlpha({
+    required int width,
+    required int height,
+    required Uint8List alpha,
+  }) {
+    final mask = TerrainMask(width: width, height: height);
+    final total = width * height;
+    for (var i = 0; i < total; i++) {
+      mask.cells[i] = i < alpha.length && alpha[i] > 0 ? solid : air;
+    }
+    return mask;
+  }
+
   static const int air = 0;
   static const int solid = 1;
 

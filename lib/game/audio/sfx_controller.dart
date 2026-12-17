@@ -56,6 +56,14 @@ class SfxController {
           _play(GameAssets.sfxWin);
         case SfxKind.say:
           _play(GameAssets.sfxSay);
+        case SfxKind.bounce:
+          _play(GameAssets.sfxBounce);
+        case SfxKind.ss:
+          _play(GameAssets.sfxSs);
+        case SfxKind.item:
+          _play(GameAssets.sfxItem);
+        case SfxKind.wind:
+          _play(GameAssets.sfxWind);
       }
     }
   }
@@ -64,6 +72,10 @@ class SfxController {
     if (settings.muted) {
       return;
     }
-    FlameAudio.play(file).ignore();
+    try {
+      FlameAudio.play(file).ignore();
+    } catch (_) {
+      // El rebote, el SS, el ítem y el viento pueden no tener archivo todavía.
+    }
   }
 }

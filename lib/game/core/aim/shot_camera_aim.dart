@@ -39,24 +39,26 @@ class ShotCameraAim {
   static double halfViewH([double z = zoom]) => GameConfig.viewHeight / (2 * z);
 
   static double minX([double z = zoom]) => halfViewW(z);
-  static double maxX([double z = zoom]) => GameConfig.worldWidth - halfViewW(z);
+  static double maxX([double z = zoom, int? mundoAncho]) =>
+      (mundoAncho ?? GameConfig.worldWidth) - halfViewW(z);
   static double minY([double z = zoom]) => halfViewH(z);
-  static double maxY([double z = zoom]) => GameConfig.worldHeight - halfViewH(z);
+  static double maxY([double z = zoom, int? mundoAlto]) =>
+      (mundoAlto ?? GameConfig.worldHeight) - halfViewH(z);
 
-  static double clampX(double x, [double z = zoom]) {
+  static double clampX(double x, [double z = zoom, int? mundoAncho]) {
     final lo = minX(z);
-    final hi = maxX(z);
+    final hi = maxX(z, mundoAncho);
     if (lo >= hi) {
-      return GameConfig.worldWidth / 2;
+      return (mundoAncho ?? GameConfig.worldWidth) / 2;
     }
     return x.clamp(lo, hi);
   }
 
-  static double clampY(double y, [double z = zoom]) {
+  static double clampY(double y, [double z = zoom, int? mundoAlto]) {
     final lo = minY(z);
-    final hi = maxY(z);
+    final hi = maxY(z, mundoAlto);
     if (lo >= hi) {
-      return GameConfig.worldHeight / 2;
+      return (mundoAlto ?? GameConfig.worldHeight) / 2;
     }
     return y.clamp(lo, hi);
   }

@@ -42,7 +42,11 @@ class GameHud extends StatelessWidget {
               onPressed: onBack,
             ),
             const SizedBox(width: 8),
+            _RelojTurno(segundos: state.turnSecondsLeft, tope: state.turnLimitSeconds),
+            const SizedBox(width: 8),
             Expanded(child: _TurnPlate(state: state)),
+            const SizedBox(width: 8),
+            _VientoCaja(viento: state.wind),
             if (onToggleMute != null) ...[
               const SizedBox(width: 8),
               Tooltip(
@@ -123,6 +127,106 @@ class _BevelIconButton extends StatelessWidget {
   }
 }
 
+class _RelojTurno extends StatelessWidget {
+  const _RelojTurno({required this.segundos, required this.tope});
+
+  final int segundos;
+  final int tope;
+
+  @override
+  Widget build(BuildContext context) {
+    final avance = tope <= 0 ? 0.0 : (segundos / tope).clamp(0.0, 1.0);
+    return SizedBox(
+      width: 44,
+      height: 44,
+      child: CustomPaint(
+        painter: _RelojPainter(avance: avance),
+        child: Center(
+          child: Text(
+            '$segundos',
+            style: const TextStyle(
+              color: Color(0xFFFF8A1F),
+              fontWeight: FontWeight.w900,
+              fontSize: 14,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RelojPainter extends CustomPainter {
+  _RelojPainter({required this.avance});
+
+  final double avance;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centro = Offset(size.width / 2, size.height / 2);
+    final radio = size.width / 2 - 3;
+    final arco = Rect.fromCircle(center: centro, radius: radio);
+    canvas.drawCircle(centro, radio, Paint()..color = const Color(0xFF232857));
+    canvas.drawArc(
+      arco,
+      -math.pi / 2,
+      math.pi * 2 * avance,
+      false,
+      Paint()
+        ..color = const Color(0xFFFF6A00)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _RelojPainter oldDelegate) => oldDelegate.avance != avance;
+}
+
+class _VientoCaja extends StatelessWidget {
+  const _VientoCaja({required this.viento});
+
+  final double viento;
+
+  @override
+  Widget build(BuildContext context) {
+    final flecha = viento < -0.5
+        ? Icons.arrow_back_rounded
+        : viento > 0.5
+            ? Icons.arrow_forward_rounded
+            : Icons.horizontal_rule_rounded;
+    return Container(
+      width: 58,
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      decoration: RetroTheme.metalPanel(radius: 10, sunken: true),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Text(
+            'VIENTO',
+            style: TextStyle(
+              color: Color(0xFFB9C6E4),
+              fontSize: 8,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.6,
+            ),
+          ),
+          Icon(flecha, color: const Color(0xFF3D8BFF), size: 16),
+          Text(
+            viento.abs().toStringAsFixed(0),
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w900,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _TurnPlate extends StatelessWidget {
   const _TurnPlate({required this.state});
 
@@ -181,15 +285,17 @@ class _TurnPlate extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 6),
-          _AngleDial(angleDeg: angle, color: color),
-          const SizedBox(width: 6),
-          Text(
-            'ÁNGULO $angle°',
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.4,
-              color: RetroColors.ink,
+          Flexible(
+            child: Text(
+              'ÁNGULO $angle°',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.4,
+                color: RetroColors.ink,
+              ),
             ),
           ),
         ],
@@ -198,78 +304,3 @@ class _TurnPlate extends StatelessWidget {
   }
 }
 
-/// Medio dial con aguja, como el indicador de ángulo del móvil en GunBound.
-class _AngleDial extends StatelessWidget {
-  const _AngleDial({required this.angleDeg, required this.color});
-
-  final int angleDeg;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      size: const Size(40, 24),
-      painter: _AngleDialPainter(angleDeg: angleDeg, color: color),
-    );
-  }
-}
-
-class _AngleDialPainter extends CustomPainter {
-  _AngleDialPainter({required this.angleDeg, required this.color});
-
-  final int angleDeg;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height - 2);
-    final radius = size.width / 2 - 2;
-    final arc = Rect.fromCircle(center: center, radius: radius);
-
-    canvas.drawArc(
-      arc,
-      math.pi,
-      math.pi,
-      true,
-      Paint()..color = RetroColors.slot,
-    );
-    canvas.drawArc(
-      arc,
-      math.pi,
-      math.pi,
-      false,
-      Paint()
-        ..color = RetroColors.slotLine
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4,
-    );
-
-    final tick = Paint()
-      ..color = RetroColors.inkSoft
-      ..strokeWidth = 1;
-    for (var deg = 0; deg <= 180; deg += 30) {
-      final rad = math.pi + deg * math.pi / 180;
-      final outer = center + Offset(math.cos(rad), math.sin(rad)) * radius;
-      final inner =
-          center + Offset(math.cos(rad), math.sin(rad)) * (radius - 3);
-      canvas.drawLine(inner, outer, tick);
-    }
-
-    final rad = math.pi + angleDeg.clamp(0, 180) * math.pi / 180;
-    final tip = center + Offset(math.cos(rad), math.sin(rad)) * (radius - 2);
-    canvas.drawLine(
-      center,
-      tip,
-      Paint()
-        ..color = color
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round,
-    );
-    canvas.drawCircle(center, 2.4, Paint()..color = RetroColors.gold);
-  }
-
-  @override
-  bool shouldRepaint(covariant _AngleDialPainter oldDelegate) {
-    return oldDelegate.angleDeg != angleDeg || oldDelegate.color != color;
-  }
-}

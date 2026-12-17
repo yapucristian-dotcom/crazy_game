@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
@@ -81,8 +82,22 @@ class PlayerComponent extends PositionComponent {
   String? _tagTexto;
   Color? _tagColor;
   double _arrowPhase = 0;
+  double _hpVisto = -1;
+  double _golpe = 0;
 
   PlayerState get _player => session.state.playerById(playerId);
+
+  ui.Image? _hoja(String mobile) {
+    final juego = findGame();
+    if (juego == null) {
+      return null;
+    }
+    final ruta = GameAssets.mobile(mobile);
+    if (!juego.images.containsKey(ruta)) {
+      return null;
+    }
+    return juego.images.fromCache(ruta);
+  }
 
   @override
   void onRemove() {
@@ -97,6 +112,13 @@ class PlayerComponent extends PositionComponent {
     final player = _player;
     position.setValues(player.x, player.y + GameConfig.playerRadius);
     _arrowPhase += dt * 5;
+    if (_hpVisto >= 0 && player.hp < _hpVisto) {
+      _golpe = 0.4;
+    }
+    _hpVisto = player.hp;
+    if (_golpe > 0) {
+      _golpe -= dt;
+    }
     if (player.isAlive && player.walking) {
       _walkPhase += dt * math.pi * 2 / 0.28;
     } else if (!player.walking) {
@@ -113,18 +135,42 @@ class PlayerComponent extends PositionComponent {
             ? CatPose.walk
             : CatPose.idle;
 
-    canvas.save();
-    if (player.facing < 0) {
-      canvas.translate(size.x, 0);
-      canvas.scale(-1, 1);
+    final hoja = _hoja(player.mobile);
+    if (hoja != null) {
+      final frame = !player.isAlive
+          ? 5
+          : _golpe > 0
+              ? 4
+              : player.id == session.state.activePlayerId &&
+                      session.state.phase == TurnPhase.projectileFlight
+                  ? 2
+                  : (session.state.tick ~/ 20) % 2;
+      canvas.save();
+      if (player.facing < 0) {
+        canvas.translate(size.x, 0);
+        canvas.scale(-1, 1);
+      }
+      canvas.drawImageRect(
+        hoja,
+        Rect.fromLTWH(frame * 64, 0, 64, 64),
+        Rect.fromLTWH(0, 0, size.x, size.y),
+        Paint()..filterQuality = FilterQuality.none,
+      );
+      canvas.restore();
+    } else {
+      canvas.save();
+      if (player.facing < 0) {
+        canvas.translate(size.x, 0);
+        canvas.scale(-1, 1);
+      }
+      _cat.paint(
+        canvas,
+        Size(size.x, size.y),
+        pose: pose,
+        walkPhase: _walkPhase,
+      );
+      canvas.restore();
     }
-    _cat.paint(
-      canvas,
-      Size(size.x, size.y),
-      pose: pose,
-      walkPhase: _walkPhase,
-    );
-    canvas.restore();
 
     if (player.isAlive) {
       _drawBarrel(canvas, player.angleRad);

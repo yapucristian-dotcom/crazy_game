@@ -11,6 +11,25 @@ class GameAssets {
   static const String projectile = 'assets/images/projectile.png';
   static const String explosion = 'assets/images/explosion.png';
 
+  static const String sprites = 'assets/crazycat/sprites/';
+  static const String mapas = 'assets/crazycat/maps/';
+
+  static String mobile(String id) => '${sprites}mobile_$id.png';
+  static String proyectil(String id) => '${sprites}proj_$id.png';
+  static const String explosionHoja = '${sprites}explosion.png';
+  static const String craterMascara = '${sprites}crater_mask_48.png';
+  static const String craterBorde = '${sprites}crater_rim_48.png';
+  static const String trozos = '${sprites}terrain_chunks.png';
+  static const String items = '${sprites}items.png';
+  static String capa(String mapa, String capa) => '$mapas${mapa}_$capa.png';
+
+  static const double proyectilFrame = 24;
+  static const int proyectilFrames = 3;
+  static const double explosionHojaFrame = 64;
+  static const int explosionHojaFrames = 6;
+  static const double trozoFrame = 8;
+  static const int trozoFrames = 4;
+
   static const double projectileFrameSize = 8;
   static const int projectileFrameCount = 3;
   static const double projectileDisplaySize = 10;
@@ -45,6 +64,10 @@ class GameAssets {
   static const String sfxHurt = 'sfx_hurt.wav';
   static const String sfxWin = 'sfx_win.wav';
   static const String sfxSay = 'sfx_say.wav';
+  static const String sfxBounce = 'sfx_bounce.wav';
+  static const String sfxSs = 'sfx_ss.wav';
+  static const String sfxItem = 'sfx_item.wav';
+  static const String sfxWind = 'sfx_wind.wav';
   static const String bgm = 'bgm_console.mp3';
 
   static const List<String> sfxAll = [

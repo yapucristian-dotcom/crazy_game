@@ -42,9 +42,14 @@ class TrajectoryPreview {
   }
 
   /// Unos pocos puntos al salir del cañón. No llega al cráter.
+  /// [wind] es la aceleración de la sala; el tiro puede ignorarla.
   static List<({double x, double y})> sample({
     required PlayerState player,
     required TerrainMask terrain,
+    double wind = 0,
+    double windFactor = 1,
+    double gravityScale = 1,
+    bool rayo = false,
   }) {
     final launch = launchFrom(
       x: player.x,
@@ -62,7 +67,10 @@ class TrajectoryPreview {
 
     while (points.length < maxDots) {
       for (var i = 0; i < stepsPerDot; i++) {
-        vy += GameConfig.gravity * dt;
+        if (!rayo) {
+          vy += GameConfig.gravity * gravityScale * dt;
+          vx += wind * windFactor * dt;
+        }
         x += vx * dt;
         y += vy * dt;
         if (_stops(x, y, terrain)) {
@@ -75,10 +83,7 @@ class TrajectoryPreview {
   }
 
   static bool _stops(double x, double y, TerrainMask terrain) {
-    if (x < 0 ||
-        x > GameConfig.worldWidth ||
-        y < -80 ||
-        y > GameConfig.worldHeight) {
+    if (x < 0 || x > terrain.width || y < -80 || y > terrain.height) {
       return true;
     }
     return terrain.isSolidAt(x, y);

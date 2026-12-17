@@ -3,6 +3,7 @@ import '../aim/trajectory_preview.dart';
 import '../events/game_event.dart';
 import '../models/explosion_state.dart';
 import '../models/game_state.dart';
+import '../models/mobile_catalogo.dart';
 import '../models/player_state.dart';
 import '../models/projectile_state.dart';
 import '../models/terrain_mask.dart';
@@ -18,12 +19,14 @@ class SnapshotGameSession implements GameSession {
     required List<MatchSeat> seats,
     required this.localPlayerId,
     this.onLocalInput,
+    this.ssSiempre = false,
   }) : _seats = seats {
     _state = _lobbyState(seats);
   }
 
   final List<MatchSeat> _seats;
   final PlayerId localPlayerId;
+  final bool ssSiempre;
   final void Function(GameEvent event)? onLocalInput;
   final TerrainSystem _terrain = TerrainSystem();
   final PhysicsSystem _physics = PhysicsSystem();
@@ -41,6 +44,21 @@ class SnapshotGameSession implements GameSession {
   /// Cierto cuando nos perdimos crateres y el terreno que pintamos ya no es el
   /// del anfitrion. Quien nos use debe pedir el estado completo.
   bool get necesitaEstadoCompleto => _huecoEnCrateres;
+
+  /// Sustituye la isla de respaldo por el suelo del mapa y vuelve a abrir
+  /// los cráteres que ya llegaron del anfitrión.
+  void instalarTerreno(TerrainMask terreno) {
+    final previos = List<TerrainCarve>.of(_state.carves);
+    _state.terrain = terreno;
+    _state.carves.clear();
+    _state.terrainVersion++;
+    for (final carve in previos) {
+      _terrain.abrir(_state.terrain, carve.x, carve.y, carve.r);
+      _state.carves.add(carve);
+      _state.terrainVersion++;
+    }
+    _notify();
+  }
 
   @override
   GameState get state => _state;
@@ -145,6 +163,23 @@ class SnapshotGameSession implements GameSession {
             _potenciaPredicha = true;
           }
           _dispararLocal();
+          onLocalInput?.call(event);
+        }
+      case SelectShot(:final playerId, :final shot):
+        if (playerId == localPlayerId && _esMiTurno) {
+          final elegido = shot.clamp(1, 3);
+          final jugador = _state.playerById(playerId);
+          if (elegido == 3 &&
+              !_state.ssSiempre &&
+              jugador.ssCharge < GameConfig.ssUmbral) {
+            break;
+          }
+          jugador.selectedShot = elegido;
+          _notify();
+          onLocalInput?.call(event);
+        }
+      case UseItem(:final playerId):
+        if (playerId == localPlayerId && _esMiTurno) {
           onLocalInput?.call(event);
         }
     }
@@ -258,9 +293,9 @@ class SnapshotGameSession implements GameSession {
     }
     final dt = GameConfig.tickDt / GameConfig.projectileSubsteps;
     for (var i = 0; i < GameConfig.projectileSubsteps; i++) {
-      _physics.integrateProjectile(projectile, dt);
-      if (_collision.vanishesWithoutExplosion(projectile) ||
-          _collision.isBelowWorld(projectile) ||
+      _physics.integrateProjectile(projectile, dt, wind: _state.wind);
+      if (_collision.vanishesWithoutExplosion(projectile, _state.terrain) ||
+          _collision.isBelowWorld(projectile, _state.terrain) ||
           _collision.projectileHitsTerrain(projectile, _state.terrain) ||
           _state.players.any(
             (player) => _collision.projectileHitsPlayer(projectile, player),
@@ -300,17 +335,10 @@ class SnapshotGameSession implements GameSession {
 
   void _nudgeAim({required bool towardSky, required double amountDeg}) {
     final player = _state.activePlayer;
-    var deg = GameConfig.radToDeg(player.angleRad);
-    if (towardSky) {
-      if ((deg - 90).abs() < 0.05) {
-        return;
-      }
-      deg += deg < 90 ? amountDeg : -amountDeg;
-    } else {
-      deg += deg <= 90 ? -amountDeg : amountDeg;
-    }
-    player.angleRad = GameConfig.degToRad(
-      deg.clamp(GameConfig.minAngleDeg, GameConfig.maxAngleDeg),
+    final actual = CatalogoMobiles.anguloRelativo(player);
+    CatalogoMobiles.fijarAnguloRelativo(
+      player,
+      towardSky ? actual + amountDeg : actual - amountDeg,
     );
   }
 
@@ -386,18 +414,54 @@ class SnapshotGameSession implements GameSession {
       }
     }
 
-    final proj = json['proj'];
-    if (proj is Map) {
-      final mapa = Map<String, dynamic>.from(proj);
-      _state.projectile = ProjectileState(
-        x: _readDouble(mapa['x']) ?? 0,
-        y: _readDouble(mapa['y']) ?? 0,
-        vx: _readDouble(mapa['vx']) ?? 0,
-        vy: _readDouble(mapa['vy']) ?? 0,
-        owner: PlayerId.fromSlot(_readInt(mapa['owner']) ?? 0),
-      );
+    if (json['wind'] is num) {
+      _state.wind = (json['wind'] as num).toDouble();
+    }
+    if (json['mapId'] is String) {
+      _state.mapId = json['mapId'] as String;
+    }
+    if (json['seed'] is num) {
+      _state.semilla = (json['seed'] as num).toInt();
+    }
+    if (json['winningTeam'] is num) {
+      _state.winningTeam = (json['winningTeam'] as num).toInt();
+    }
+    if (json['turnLimit'] is num) {
+      _state.turnLimitSeconds = (json['turnLimit'] as num).toInt();
+    }
+    if (json.containsKey('ssAlways')) {
+      _state.ssSiempre = json['ssAlways'] == true;
+    }
+    if (json.containsKey('delayTurns')) {
+      _state.turnosPorDemora = json['delayTurns'] == true;
+    }
+    if (json['turnIndex'] is num) {
+      _state.turnIndex = (json['turnIndex'] as num).toInt();
+    }
+
+    final shots = json['shots'];
+    if (shots is List && shots.isNotEmpty) {
+      final lista = <ProjectileState>[];
+      for (final item in shots) {
+        if (item is Map) {
+          lista.add(ProjectileState.fromJson(Map<String, dynamic>.from(item)));
+        }
+      }
+      _state.projectile = lista.isEmpty ? null : lista.first;
+      _state.rafaga
+        ..clear()
+        ..addAll(lista.skip(1));
     } else {
-      _state.projectile = null;
+      final proj = json['proj'];
+      if (proj is Map) {
+        _state.projectile = ProjectileState.fromJson(
+          Map<String, dynamic>.from(proj),
+        );
+        _state.rafaga.clear();
+      } else {
+        _state.projectile = null;
+        _state.rafaga.clear();
+      }
     }
 
     final boom = json['boom'];
@@ -448,7 +512,7 @@ class SnapshotGameSession implements GameSession {
         continue;
       }
       final carve = TerrainCarve.fromJson(Map<String, dynamic>.from(item));
-      _terrain.carveCircle(_state.terrain, carve.x, carve.y, carve.r);
+      _terrain.abrir(_state.terrain, carve.x, carve.y, carve.r);
       _state.carves.add(carve);
       _state.terrainVersion++;
     }
@@ -480,6 +544,7 @@ class SnapshotGameSession implements GameSession {
           ),
       ],
       terrain: terrain,
+      ssSiempre: ssSiempre,
     );
   }
 

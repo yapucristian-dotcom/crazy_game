@@ -5,14 +5,17 @@ import '../models/terrain_mask.dart';
 
 /// Impactos del proyectil. El daño se calcula en el paso 9.
 class CollisionSystem {
-  bool vanishesWithoutExplosion(ProjectileState projectile) {
+  bool vanishesWithoutExplosion(
+    ProjectileState projectile,
+    TerrainMask terrain,
+  ) {
     return projectile.x < 0 ||
-        projectile.x > GameConfig.worldWidth ||
+        projectile.x > terrain.width ||
         projectile.y < -80;
   }
 
-  bool isBelowWorld(ProjectileState projectile) {
-    return projectile.y > GameConfig.worldHeight;
+  bool isBelowWorld(ProjectileState projectile, TerrainMask terrain) {
+    return projectile.y > terrain.height;
   }
 
   bool projectileHitsTerrain(

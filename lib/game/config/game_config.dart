@@ -24,7 +24,8 @@ class GameConfig {
   /// Píxeles / segundo². Se afinará cuando el disparo esté jugable.
   static const double gravity = 420;
 
-  static const double maxHp = 100;
+  /// Vida de un mobile. Los daños de la tabla están pensados para este techo.
+  static const double maxHp = 1000;
 
   static const double playerRadius = 10;
   static const double playerWidth = 24;
@@ -78,6 +79,15 @@ class GameConfig {
 
   /// Si no disparas en este plazo, el turno pasa solo.
   static const int turnDurationSeconds = 50;
+
+  /// false: el turno rota en orden. true: dispara quien menos demora lleva.
+  static const bool turnosPorDemora = false;
+
+  /// Daño hecho o recibido para poder elegir el SS. Si [ssSiempre] es true, no aplica.
+  static const double ssUmbral = 400;
+
+  /// false: el SS espera la carga. true: se puede usar desde el primer turno.
+  static const bool ssSiempre = false;
   static const int turnDurationTicks = ticksPerSecond * turnDurationSeconds;
 
   /// El historial de la esquina dura mas que la nubecita, para quien iba

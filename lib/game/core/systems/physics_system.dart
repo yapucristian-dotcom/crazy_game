@@ -32,10 +32,25 @@ class PhysicsSystem {
     player.angleRad = math.pi - player.angleRad;
   }
 
-  void integrateProjectile(ProjectileState projectile, double dt) {
-    projectile.vy += GameConfig.gravity * dt;
+  void integrateProjectile(
+    ProjectileState projectile,
+    double dt, {
+    double wind = 0,
+  }) {
+    projectile.age++;
+    if (!projectile.beam) {
+      projectile.vy += GameConfig.gravity * projectile.gravityScale * dt;
+      projectile.vx += wind * projectile.windFactor * dt;
+    }
+    final antesX = projectile.x;
+    final antesY = projectile.y;
     projectile.x += projectile.vx * dt;
     projectile.y += projectile.vy * dt;
+    if (projectile.pierceLeft > 0) {
+      final dx = projectile.x - antesX;
+      final dy = projectile.y - antesY;
+      projectile.pierceLeft -= math.sqrt(dx * dx + dy * dy);
+    }
   }
 
   bool walk(PlayerState player, TerrainMask terrain, int direction) {
@@ -50,9 +65,12 @@ class PhysicsSystem {
       GameConfig.playerMoveSpeed * GameConfig.tickDt,
       left,
     );
+    if (player.rootedNow) {
+      return false;
+    }
     final nextX = (player.x + dir * step).clamp(
       GameConfig.playerRadius,
-      GameConfig.worldWidth - GameConfig.playerRadius,
+      terrain.width - GameConfig.playerRadius,
     );
     if ((nextX - player.x).abs() < 0.001) {
       return false;

@@ -5,6 +5,7 @@ import '../aim/trajectory_preview.dart';
 import '../events/game_event.dart';
 import '../models/game_state.dart';
 import '../models/player_state.dart';
+import '../models/mobile_catalogo.dart';
 import '../models/projectile_state.dart';
 import '../models/terrain_mask.dart';
 import '../models/turn_phase.dart';
@@ -22,9 +23,19 @@ class LocalGameSession implements GameSession {
     List<MatchSeat>? seats,
     this.onLocalInput,
     this.openingPlayer,
+    int? semilla,
+    String? mapa,
+    int? segundosTurno,
+    bool ssSiempre = false,
   })  : _rng = random ?? math.Random(),
-        _seats = seats {
-    _startMatch(seats: seats);
+        _seats = seats,
+        _ssSiempre = ssSiempre {
+    _startMatch(
+      seats: seats,
+      semilla: semilla,
+      mapa: mapa,
+      segundosTurno: segundosTurno,
+    );
   }
 
   final math.Random _rng;
@@ -34,6 +45,7 @@ class LocalGameSession implements GameSession {
   /// Si se pasa, ese asiento abre la partida. Si no, se sortea. Los tests
   /// fijan al jugador 1 para no depender del azar.
   final PlayerId? openingPlayer;
+  final bool _ssSiempre;
   late GameState _state;
   final List<void Function()> _listeners = [];
   final PhysicsSystem _physics = PhysicsSystem();
@@ -68,15 +80,31 @@ class LocalGameSession implements GameSession {
 
   void _aplicar(GameEvent event) {
     switch (event) {
-      case StartMatch(:final seats):
-        _startMatch(seats: seats ?? _seats);
+      case StartMatch(
+          :final seats,
+          :final terreno,
+          :final mapa,
+          :final semilla,
+          :final segundosTurno,
+        ):
+        _startMatch(
+          seats: seats ?? _seats,
+          terreno: terreno,
+          mapa: mapa,
+          semilla: semilla,
+          segundosTurno: segundosTurno,
+        );
         _notify();
       case Move(:final playerId, :final direction):
         _onMove(playerId, direction);
       case AdjustAngle(:final playerId, :final deltaDeg):
         _onAdjustAngle(playerId, deltaDeg);
-      case Fire(:final playerId, :final powerFraction):
-        _onFire(playerId, powerFraction);
+      case Fire(:final playerId, :final powerFraction, :final shot):
+        _onFire(playerId, powerFraction, shot);
+      case SelectShot(:final playerId, :final shot):
+        _onSelectShot(playerId, shot);
+      case UseItem(:final playerId, :final item, :final x, :final y):
+        _onUseItem(playerId, item, x, y);
       case CycleFirePower(:final playerId):
         _onCycleFirePower(playerId);
       case SetFirePower(:final playerId, :final fraction):
@@ -145,7 +173,71 @@ class LocalGameSession implements GameSession {
     _notify();
   }
 
-  void _onFire(PlayerId playerId, double? powerFraction) {
+  void _onSelectShot(PlayerId playerId, int shot) {
+    if (playerId != _state.activePlayerId || !_state.isInputAllowed) {
+      return;
+    }
+    final jugador = _state.playerById(playerId);
+    final elegido = shot.clamp(1, 3);
+    if (elegido == 3 && !_ssListo(jugador)) {
+      return;
+    }
+    jugador.selectedShot = elegido;
+    _notify();
+  }
+
+  void _onUseItem(PlayerId playerId, int item, double? x, double? y) {
+    if (playerId != _state.activePlayerId || !_state.isInputAllowed) {
+      return;
+    }
+    if (item < 0 || item > 5) {
+      return;
+    }
+    final jugador = _state.playerById(playerId);
+    if (jugador.itemUsado || jugador.items[item] <= 0) {
+      return;
+    }
+    if (item == 1) {
+      if (x == null || y == null) {
+        return;
+      }
+      final suelo = _state.terrain.surfaceYNear(
+        x.round(),
+        y,
+        maxClimb: GameConfig.maxClimbPx,
+      );
+      if (suelo >= _state.terrain.height) {
+        return;
+      }
+      jugador.items[item] -= 1;
+      jugador.itemUsado = true;
+      jugador.x = x.clamp(
+        GameConfig.playerRadius,
+        _state.terrain.width - GameConfig.playerRadius,
+      );
+      jugador.y = suelo - GameConfig.playerRadius;
+      _notify();
+      return;
+    }
+    jugador.items[item] -= 1;
+    jugador.itemUsado = true;
+    switch (item) {
+      case 0:
+        jugador.doubleShot = true;
+      case 2:
+        jugador.hp = (jugador.hp + 250).clamp(0, GameConfig.maxHp);
+      case 3:
+        jugador.windBlock = true;
+        _state.wind = 0;
+      case 4:
+        jugador.shieldTurns = 1;
+      case 5:
+        jugador.powerBoost = true;
+    }
+    _notify();
+  }
+
+  void _onFire(PlayerId playerId, double? powerFraction, int? shot) {
     if (playerId != _state.activePlayerId || !_state.isInputAllowed) {
       return;
     }
@@ -154,6 +246,16 @@ class LocalGameSession implements GameSession {
     _clearSpeech();
 
     final player = _state.activePlayer;
+    if (shot != null) {
+      final elegido = shot.clamp(1, 3);
+      if (elegido == 3 && !_ssListo(player)) {
+        return;
+      }
+      player.selectedShot = elegido;
+    }
+    if (player.selectedShot == 3 && !_ssListo(player)) {
+      return;
+    }
     if (powerFraction != null) {
       player.firePowerFraction =
           powerFraction.isNaN ? 0.0 : powerFraction.clamp(0.0, 1.0);
@@ -162,21 +264,47 @@ class LocalGameSession implements GameSession {
       // en un disparo anterior.
       player.firePowerFraction = null;
     }
+    player.lastPower = player.firePowerFraction ?? player.firePower.asFraction;
+    player.shotsFired += 1;
+    final definicion = CatalogoMobiles.de(player.mobile).tiro(player.selectedShot);
+    final potencia = player.launchSpeed * (player.powerBoost ? 1.25 : 1);
     final launch = TrajectoryPreview.launchFrom(
       x: player.x,
       y: player.y,
       angleRad: player.angleRad,
-      power: player.launchSpeed,
+      power: potencia,
     );
-    _state.projectile = ProjectileState(
-      x: launch.x,
-      y: launch.y,
-      vx: launch.vx,
-      vy: launch.vy,
-      owner: player.id,
-    );
+    _state.projectile = _proyectilDe(player, definicion, launch);
+    _state.rafaga.clear();
     _turns.beginProjectileFlight(_state);
     _notify();
+  }
+
+  ProjectileState _proyectilDe(
+    PlayerState player,
+    TiroDef definicion,
+    LaunchKinematics launch,
+  ) {
+    final rayo = definicion.rayo;
+    final dir = player.facing < 0 ? -1.0 : 1.0;
+    return ProjectileState(
+      x: launch.x,
+      y: launch.y,
+      vx: rayo ? dir * player.launchSpeed : launch.vx,
+      vy: rayo ? 0 : launch.vy,
+      owner: player.id,
+      windFactor: player.windBlock ? 0 : definicion.factorViento,
+      gravityScale: definicion.gravedad,
+      bouncesLeft: definicion.rebotes,
+      pierceLeft: definicion.perfora,
+      beam: rayo,
+      immobilize: definicion.inmoviliza,
+      damage: definicion.dano,
+      radius: definicion.radio,
+      splitAt: definicion.seAbreEnTick,
+      splitInto: definicion.proyectiles > 1 ? definicion.proyectiles : 0,
+      shot: player.selectedShot,
+    );
   }
 
   void _onTick() {
@@ -208,7 +336,8 @@ class LocalGameSession implements GameSession {
         _notify();
         return;
       }
-      if (_state.tick - _state.turnStartedTick >= GameConfig.turnDurationTicks) {
+      if (_state.tick - _state.turnStartedTick >=
+          _state.turnLimitSeconds * GameConfig.ticksPerSecond) {
         _skipTurn();
         return;
       }
@@ -241,16 +370,31 @@ class LocalGameSession implements GameSession {
       return;
     }
 
-    final projectile = _state.projectile;
-    if (projectile != null) {
+    if (_state.phase == TurnPhase.projectileFlight) {
       final dt = GameConfig.tickDt / GameConfig.projectileSubsteps;
+      final viento = _state.activePlayer.windBlock ? 0.0 : _state.wind;
       for (var i = 0; i < GameConfig.projectileSubsteps; i++) {
-        _physics.integrateProjectile(projectile, dt);
-        if (_tryResolveImpact(projectile)) {
-          hudDirty = true;
+        final vivos = List<ProjectileState>.of(_state.enVuelo);
+        final siguen = <ProjectileState>[];
+        for (final projectile in vivos) {
+          _physics.integrateProjectile(projectile, dt, wind: viento);
+          if (_intentarAbrir(projectile, siguen)) {
+            continue;
+          }
+          if (_tryResolveImpact(projectile)) {
+            continue;
+          }
+          siguen.add(projectile);
+        }
+        _state.projectile = siguen.isEmpty ? null : siguen.first;
+        _state.rafaga
+          ..clear()
+          ..addAll(siguen.skip(1));
+        if (siguen.isEmpty) {
           break;
         }
       }
+      hudDirty = true;
     }
 
     if (hudDirty) {
@@ -258,28 +402,71 @@ class LocalGameSession implements GameSession {
     }
   }
 
+  bool _intentarAbrir(ProjectileState projectile, List<ProjectileState> siguen) {
+    if (projectile.splitInto < 2 || projectile.age < projectile.splitAt) {
+      return false;
+    }
+    final dano = projectile.damage;
+    final radio = projectile.radius;
+    for (var i = 0; i < projectile.splitInto; i++) {
+      final desvio = (i - (projectile.splitInto - 1) / 2) * 70;
+      siguen.add(
+        ProjectileState(
+          x: projectile.x,
+          y: projectile.y,
+          vx: projectile.vx + desvio,
+          vy: projectile.vy - 40,
+          owner: projectile.owner,
+          windFactor: projectile.windFactor,
+          gravityScale: projectile.gravityScale,
+          damage: dano,
+          radius: radio,
+          shot: projectile.shot,
+        ),
+      );
+    }
+    return true;
+  }
+
   bool _tryResolveImpact(ProjectileState projectile) {
-    if (_collision.vanishesWithoutExplosion(projectile)) {
-      _finishShot();
+    final terreno = _state.terrain;
+    if (projectile.bouncesLeft > 0 &&
+        _collision.projectileHitsTerrain(projectile, terreno)) {
+      projectile.vy = -projectile.vy.abs() * 0.72;
+      projectile.bouncesLeft -= 1;
+      projectile.y -= 2;
+      return false;
+    }
+
+    if (projectile.pierceLeft > 0 &&
+        _collision.projectileHitsTerrain(projectile, terreno)) {
+      return false;
+    }
+
+    if (_collision.vanishesWithoutExplosion(projectile, terreno)) {
+      if (_state.enVuelo.length <= 1) {
+        _finishShot();
+      }
       return true;
     }
 
-    if (_collision.isBelowWorld(projectile)) {
+    if (_collision.isBelowWorld(projectile, terreno)) {
       _detonate(
-        projectile.x.clamp(0, GameConfig.worldWidth - 1.0),
-        GameConfig.worldHeight - 1,
+        projectile,
+        projectile.x.clamp(0, terreno.width - 1.0),
+        terreno.height - 1,
       );
       return true;
     }
 
-    if (_collision.projectileHitsTerrain(projectile, _state.terrain)) {
-      _detonate(projectile.x, projectile.y);
+    if (_collision.projectileHitsTerrain(projectile, terreno)) {
+      _detonate(projectile, projectile.x, projectile.y);
       return true;
     }
 
     for (final player in _state.players) {
       if (_collision.projectileHitsPlayer(projectile, player)) {
-        _detonate(projectile.x, projectile.y);
+        _detonate(projectile, projectile.x, projectile.y);
         return true;
       }
     }
@@ -287,29 +474,34 @@ class LocalGameSession implements GameSession {
     return false;
   }
 
-  void _detonate(double x, double y) {
-    _terrain.carveCircle(
-      _state.terrain,
-      x,
-      y,
-      GameConfig.explosionRadius,
-    );
-    _state.carves.add(
-      TerrainCarve(x: x, y: y, r: GameConfig.explosionRadius),
-    );
+  void _detonate(ProjectileState projectile, double x, double y) {
+    final radio = projectile.radius > 0
+        ? projectile.radius
+        : GameConfig.explosionRadius;
+    final dano = projectile.damage > 0
+        ? projectile.damage
+        : GameConfig.maxExplosionDamage;
+    _terrain.abrir(_state.terrain, x, y, radio);
+    _state.carves.add(TerrainCarve(x: x, y: y, r: radio));
     _state.terrainVersion++;
     _damage.applyExplosion(
       _state,
       x: x,
       y: y,
-      radius: GameConfig.explosionRadius,
+      radius: radio,
+      maxDamage: dano,
+      attacker: projectile.owner,
+      immobilize: projectile.immobilize,
     );
-    _turns.beginExplosion(_state, x: x, y: y);
+    final quedan = _state.enVuelo.where((otro) => !identical(otro, projectile));
+    if (quedan.isEmpty) {
+      _turns.beginExplosion(_state, x: x, y: y, radius: radio);
+    }
   }
 
   void _applyFallDeaths() {
     for (final player in _state.players) {
-      _damage.applyFallDeath(player);
+      _damage.applyFallDeath(player, _state.terrain);
     }
   }
 
@@ -386,28 +578,34 @@ class LocalGameSession implements GameSession {
     if (result.gameOver) {
       _turns.declareGameOver(_state, result.winner);
     } else {
-      _turns.switchTurn(_state);
+      final actor = _state.tryPlayerById(_state.activePlayerId);
+      if (actor != null && actor.isAlive && actor.doubleShot) {
+        actor.doubleShot = false;
+        _state.phase = TurnPhase.idleTurn;
+      } else {
+        _turns.switchTurn(_state);
+      }
     }
     _notify();
   }
 
+  bool _ssListo(PlayerState jugador) =>
+      _state.ssSiempre || jugador.ssCharge >= GameConfig.ssUmbral;
+
   void _nudgeAim({required bool towardSky, required double amountDeg}) {
     final player = _state.activePlayer;
-    var deg = GameConfig.radToDeg(player.angleRad);
-    if (towardSky) {
-      if ((deg - 90).abs() < 0.05) {
-        return;
-      }
-      deg += deg < 90 ? amountDeg : -amountDeg;
-    } else {
-      deg += deg <= 90 ? -amountDeg : amountDeg;
-    }
-    player.angleRad = GameConfig.degToRad(
-      deg.clamp(GameConfig.minAngleDeg, GameConfig.maxAngleDeg),
-    );
+    final actual = CatalogoMobiles.anguloRelativo(player);
+    final siguiente = towardSky ? actual + amountDeg : actual - amountDeg;
+    CatalogoMobiles.fijarAnguloRelativo(player, siguiente);
   }
 
-  void _startMatch({List<MatchSeat>? seats}) {
+  void _startMatch({
+    List<MatchSeat>? seats,
+    TerrainMask? terreno,
+    String? mapa,
+    int? semilla,
+    int? segundosTurno,
+  }) {
     _heldMove = 0;
     _heldAim = 0;
     final roster = seats ??
@@ -415,16 +613,22 @@ class LocalGameSession implements GameSession {
           MatchSeat(id: PlayerId.player1, team: 0),
           MatchSeat(id: PlayerId.player2, team: 1),
         ];
-    final terrain = TerrainMask.valleyIsland(
-      width: GameConfig.worldWidth,
-      height: GameConfig.worldHeight,
-    );
+    final terrain = terreno ??
+        TerrainMask.valleyIsland(
+          width: GameConfig.worldWidth,
+          height: GameConfig.worldHeight,
+        );
     final slots = _standSlots(terrain);
     final usedX = <double>[];
     final players = <PlayerState>[];
 
     for (final seat in roster) {
-      final point = _pickTeamSlot(slots, team: seat.team, usedX: usedX);
+      final point = _pickTeamSlot(
+        slots,
+        team: seat.team,
+        usedX: usedX,
+        ancho: terrain.width,
+      );
       usedX.add(point.x);
       final facing = seat.team == 0 ? 1 : -1;
       players.add(
@@ -441,6 +645,7 @@ class LocalGameSession implements GameSession {
                 : 180 - GameConfig.defaultAimAngleDeg,
           ),
           facing: facing,
+          mobile: seat.mobile,
         ),
       );
     }
@@ -460,16 +665,46 @@ class LocalGameSession implements GameSession {
       players: players,
       terrain: terrain,
       turnOrder: order,
+      mapId: mapa,
+      semilla: semilla ?? 1,
+      turnLimitSeconds: (segundosTurno ?? GameConfig.turnDurationSeconds)
+          .clamp(8, 90),
+      ssSiempre: _ssSiempre,
     );
     _turns.beginIdleTurn(_state, order.first);
+  }
+
+  /// Cambia el suelo sin barajar de nuevo el turno. Sirve al pintar un mapa
+  /// cuando la partida ya nació en la isla de respaldo.
+  void ponerTerreno(TerrainMask terreno) {
+    _state.terrain = terreno;
+    if (_state.tick != 0 || _state.carves.isNotEmpty) {
+      _notify();
+      return;
+    }
+    final slots = _standSlots(terreno);
+    final usedX = <double>[];
+    for (final player in _state.players) {
+      final point = _pickTeamSlot(
+        slots,
+        team: player.team,
+        usedX: usedX,
+        ancho: terreno.width,
+      );
+      usedX.add(point.x);
+      player.x = point.x;
+      player.y = point.y;
+    }
+    _notify();
   }
 
   ({double x, double y}) _pickTeamSlot(
     List<({double x, double y})> slots, {
     required int team,
     required List<double> usedX,
+    required int ancho,
   }) {
-    final mid = GameConfig.worldWidth / 2;
+    final mid = ancho / 2;
     final side = slots.where((slot) {
       return team == 0 ? slot.x < mid - 24 : slot.x > mid + 24;
     }).toList();

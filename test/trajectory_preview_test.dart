@@ -81,4 +81,27 @@ void main() {
     expect(dots.length, TrajectoryPreview.maxDots);
     expect(dots.last.y, lessThan(270));
   });
+
+  test('el viento empuja el arranque hacia un lado', () {
+    final terrain = TerrainMask.flatGround(
+      width: GameConfig.worldWidth,
+      height: GameConfig.worldHeight,
+      groundTopY: 300,
+    );
+    final player = PlayerState(
+      id: PlayerId.player1,
+      x: 200,
+      y: 180,
+      hp: 100,
+      angleRad: GameConfig.degToRad(80),
+      facing: 1,
+    );
+    final quieto = TrajectoryPreview.sample(player: player, terrain: terrain);
+    final conViento = TrajectoryPreview.sample(
+      player: player,
+      terrain: terrain,
+      wind: 40,
+    );
+    expect(conViento.last.x, greaterThan(quieto.last.x));
+  });
 }

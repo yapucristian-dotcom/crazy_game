@@ -4,6 +4,7 @@ import 'package:flame/components.dart';
 
 import '../../theme/retro_theme.dart';
 import '../core/aim/trajectory_preview.dart';
+import '../core/models/mobile_catalogo.dart';
 import '../core/models/turn_phase.dart';
 import '../core/session/game_session.dart';
 
@@ -30,9 +31,14 @@ class AimPreviewComponent extends Component {
       return;
     }
 
+    final tiro = CatalogoMobiles.de(player.mobile).tiro(player.selectedShot);
     final dots = TrajectoryPreview.sample(
       player: player,
       terrain: state.terrain,
+      wind: player.windBlock ? 0 : state.wind,
+      windFactor: tiro.factorViento,
+      gravityScale: tiro.gravedad,
+      rayo: tiro.rayo,
     );
     final color = RetroColors.ofPlayer(player.id);
 

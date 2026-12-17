@@ -24,6 +24,10 @@ void main() {
       ..._tone(freq: 720, ms: 50, volume: 0.28),
     ],
   );
+  _write('assets/audio/sfx_bounce.wav', _tone(freq: 540, ms: 70, volume: 0.3));
+  _write('assets/audio/sfx_ss.wav', _sweep(from: 220, to: 1400, ms: 180, volume: 0.4));
+  _write('assets/audio/sfx_item.wav', _tone(freq: 880, ms: 80, volume: 0.28));
+  _write('assets/audio/sfx_wind.wav', _sweep(from: 700, to: 240, ms: 140, volume: 0.22));
 }
 
 const _rate = 22050;

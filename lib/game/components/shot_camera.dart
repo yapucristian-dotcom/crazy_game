@@ -18,12 +18,16 @@ class ShotCamera {
   final Vector2 _pos = Vector2(ShotCameraAim.minX(), ShotCameraAim.minY());
   final Vector2 pan = Vector2.zero();
   double zoom = ShotCameraAim.zoom;
+  int _mundoAncho = GameConfig.worldWidth;
+  int _mundoAlto = GameConfig.worldHeight;
   double _shakeLeft = 0;
   bool _wasExploding = false;
   bool _userLook = false;
   PlayerId? _followId;
 
   void attach(GameState state) {
+    _mundoAncho = state.terrain.width;
+    _mundoAlto = state.terrain.height;
     final target = ShotCameraAim.lookTarget(state);
     _pos.setValues(target.x, target.y);
     _followId = state.activePlayerId;
@@ -49,6 +53,8 @@ class ShotCamera {
       pan.setZero();
     }
     _followId = state.activePlayerId;
+    _mundoAncho = state.terrain.width;
+    _mundoAlto = state.terrain.height;
 
     final look = ShotCameraAim.lookTarget(state);
     final targetX = look.x + pan.x;
@@ -79,8 +85,8 @@ class ShotCamera {
 
     camera.viewfinder.zoom = zoom;
     camera.viewfinder.position = Vector2(
-      ShotCameraAim.clampX(_pos.x + ox, zoom),
-      ShotCameraAim.clampY(_pos.y + oy, zoom),
+      ShotCameraAim.clampX(_pos.x + ox, zoom, _mundoAncho),
+      ShotCameraAim.clampY(_pos.y + oy, zoom, _mundoAlto),
     );
   }
 }

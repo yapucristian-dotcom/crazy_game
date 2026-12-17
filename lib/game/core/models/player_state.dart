@@ -28,11 +28,13 @@ class MatchSeat {
     required this.id,
     required this.team,
     this.name,
+    this.mobile = 'ovillotanque',
   });
 
   final PlayerId id;
   final int team;
   final String? name;
+  final String mobile;
 }
 
 /// Estado mutable de un personaje. Lo mutan los sistemas, no los componentes.
@@ -51,7 +53,23 @@ class PlayerState {
     this.firePower = FirePower.medium,
     this.speechText,
     this.speechUntilTick = 0,
-  });
+    this.mobile = 'ovillotanque',
+    this.selectedShot = 1,
+    this.lastPower,
+    List<int>? items,
+    this.ssCharge = 0,
+    this.damageDealt = 0,
+    this.shotsFired = 0,
+    this.shotsHit = 0,
+    this.immobilizedTurns = 0,
+    this.rootedNow = false,
+    this.shieldTurns = 0,
+    this.windBlock = false,
+    this.doubleShot = false,
+    this.powerBoost = false,
+    this.itemUsado = false,
+    this.demora = 0,
+  }) : items = items ?? List<int>.filled(6, 1);
 
   final PlayerId id;
   int team;
@@ -80,6 +98,28 @@ class PlayerState {
 
   String? speechText;
   int speechUntilTick;
+
+  /// Id del catálogo: ovillotanque, pezcohete, cajapulta o michilaser.
+  String mobile;
+  int selectedShot;
+  double? lastPower;
+  final List<int> items;
+  double ssCharge;
+  double damageDealt;
+  int shotsFired;
+  int shotsHit;
+  int immobilizedTurns;
+  bool rootedNow;
+  int shieldTurns;
+  bool windBlock;
+  bool doubleShot;
+  bool powerBoost;
+
+  /// Ya gastó el ítem de este turno. El inventario puede seguir teniendo más.
+  bool itemUsado;
+
+  /// Segundos de espera acumulados cuando el turno es por demora.
+  double demora;
 
   /// Velocidad con la que sale el próximo disparo, sea por barra o por nivel.
   double get launchSpeed {
@@ -123,6 +163,21 @@ class PlayerState {
             : GameConfig.netRound(firePowerFraction!, places: 3),
         'speech': speechText,
         'speechUntil': speechUntilTick,
+        'mobile': mobile,
+        'shot': selectedShot,
+        'lastPower': lastPower,
+        'items': items,
+        'ssCharge': ssCharge,
+        'dealt': damageDealt,
+        'fired': shotsFired,
+        'hits': shotsHit,
+        'root': immobilizedTurns,
+        'shield': shieldTurns,
+        'windBlock': windBlock,
+        'doubleShot': doubleShot,
+        'boost': powerBoost,
+        'itemUsed': itemUsado,
+        'delay': demora,
       };
 
   /// [conservarPose] deja intactas posicion y mira. Lo usa el invitado con su
@@ -163,6 +218,54 @@ class PlayerState {
     }
     speechText = json['speech'] is String ? json['speech'] as String : null;
     speechUntilTick = _jsonInt(json['speechUntil'] ?? json['speech_until']);
+    final mobileJson = json['mobile'];
+    if (mobileJson is String && mobileJson.isNotEmpty) {
+      mobile = mobileJson;
+    }
+    final shot = json['shot'];
+    if (shot is num) {
+      selectedShot = shot.toInt().clamp(1, 3);
+    }
+    final ultimo = json['lastPower'];
+    if (ultimo is num) {
+      lastPower = ultimo.toDouble();
+    }
+    final bolsa = json['items'];
+    if (bolsa is List) {
+      for (var i = 0; i < items.length && i < bolsa.length; i++) {
+        final n = bolsa[i];
+        if (n is num) {
+          items[i] = n.toInt();
+        }
+      }
+    }
+    if (json['ssCharge'] is num) {
+      ssCharge = (json['ssCharge'] as num).toDouble();
+    }
+    if (json['dealt'] is num) {
+      damageDealt = (json['dealt'] as num).toDouble();
+    }
+    shotsFired = json['fired'] is num ? (json['fired'] as num).toInt() : shotsFired;
+    shotsHit = json['hits'] is num ? (json['hits'] as num).toInt() : shotsHit;
+    immobilizedTurns =
+        json['root'] is num ? (json['root'] as num).toInt() : immobilizedTurns;
+    shieldTurns =
+        json['shield'] is num ? (json['shield'] as num).toInt() : shieldTurns;
+    if (json.containsKey('windBlock')) {
+      windBlock = json['windBlock'] == true;
+    }
+    if (json.containsKey('doubleShot')) {
+      doubleShot = json['doubleShot'] == true;
+    }
+    if (json.containsKey('boost')) {
+      powerBoost = json['boost'] == true;
+    }
+    if (json.containsKey('itemUsed')) {
+      itemUsado = json['itemUsed'] == true;
+    }
+    if (json['delay'] is num) {
+      demora = (json['delay'] as num).toDouble();
+    }
   }
 }
 

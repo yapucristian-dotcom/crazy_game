@@ -3,23 +3,20 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 
 import '../../theme/retro_theme.dart';
-import '../assets/game_assets.dart';
 import '../core/session/game_session.dart';
 
-/// Explosión pixel. Solo pinta [GameSession.state.explosion].
+/// Explosión de 6 frames, centrada en el impacto y escalada al radio.
 class ExplosionComponent extends PositionComponent {
   ExplosionComponent({
     required this.session,
     required this.frames,
   }) : super(
-          size: Vector2.all(GameAssets.explosionDisplaySize),
           anchor: Anchor.center,
-          priority: 4,
+          priority: 5,
         );
 
   final GameSession session;
   final List<Sprite> frames;
-
   final Paint _paint = RetroTheme.pixelPaint();
 
   @override
@@ -27,10 +24,12 @@ class ExplosionComponent extends PositionComponent {
     super.update(dt);
     final explosion = session.state.explosion;
     if (explosion == null) {
-      position.setValues(-200, -200);
+      position.setValues(-400, -400);
       return;
     }
     position.setValues(explosion.x, explosion.y);
+    final lado = explosion.radius * 2;
+    size.setValues(lado, lado);
   }
 
   @override
@@ -39,13 +38,12 @@ class ExplosionComponent extends PositionComponent {
     if (explosion == null || frames.isEmpty) {
       return;
     }
-    final index = (explosion.progress * frames.length)
-        .floor()
-        .clamp(0, frames.length - 1);
+    final index = (explosion.progress * frames.length).floor().clamp(0, frames.length - 1);
     frames[index].render(
       canvas,
       position: Vector2.zero(),
       size: size,
+      anchor: Anchor.center,
       overridePaint: _paint,
     );
   }

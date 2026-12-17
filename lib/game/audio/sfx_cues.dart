@@ -1,7 +1,7 @@
 import '../core/models/game_state.dart';
 import '../core/models/turn_phase.dart';
 
-enum SfxKind { shoot, explode, hurt, win, say }
+enum SfxKind { shoot, explode, hurt, win, say, bounce, ss, item, wind }
 
 /// Foto del estado para decidir qué SFX tocar. Sin Flame ni audio.
 class SfxSnapshot {
@@ -11,15 +11,27 @@ class SfxSnapshot {
     required this.hasExplosion,
     required this.hp,
     required this.speech,
+    required this.rebotes,
+    required this.ss,
+    required this.items,
+    required this.wind,
   });
 
   factory SfxSnapshot.from(GameState state) {
+    final enVuelo = state.enVuelo;
     return SfxSnapshot(
       phase: state.phase,
       hasProjectile: state.projectile != null,
       hasExplosion: state.explosion != null,
       hp: [for (final player in state.players) player.hp],
       speech: [for (final player in state.players) player.speechText],
+      rebotes: enVuelo.fold(0, (suma, tiro) => suma + tiro.bouncesLeft),
+      ss: enVuelo.any((tiro) => tiro.shot == 3),
+      items: state.players.fold(
+        0,
+        (suma, jugador) => suma + jugador.items.fold(0, (a, b) => a + b),
+      ),
+      wind: state.wind,
     );
   }
 
@@ -28,6 +40,10 @@ class SfxSnapshot {
   final bool hasExplosion;
   final List<double> hp;
   final List<String?> speech;
+  final int rebotes;
+  final bool ss;
+  final int items;
+  final double wind;
 
   static List<SfxKind> cues(SfxSnapshot prev, SfxSnapshot next) {
     var hurt = false;
@@ -55,6 +71,10 @@ class SfxSnapshot {
       if (prev.phase != TurnPhase.gameOver && next.phase == TurnPhase.gameOver)
         SfxKind.win,
       if (said) SfxKind.say,
+      if (next.rebotes < prev.rebotes) SfxKind.bounce,
+      if (!prev.ss && next.ss) SfxKind.ss,
+      if (next.items < prev.items) SfxKind.item,
+      if ((next.wind - prev.wind).abs() > 0.01) SfxKind.wind,
     ];
   }
 

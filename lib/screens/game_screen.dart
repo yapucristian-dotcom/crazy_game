@@ -16,7 +16,9 @@ import '../game/core/session/local_game_session.dart';
 import '../theme/retro_theme.dart';
 import '../widgets/game_controls.dart';
 import '../widgets/game_hud.dart';
+import '../widgets/hud_batalla.dart';
 import '../widgets/game_match_overlay.dart';
+import '../widgets/minimapa_batalla.dart';
 import '../widgets/game_over_banner.dart';
 
 /// Partida en vertical: escenario arriba, controles abajo.
@@ -62,11 +64,15 @@ class _GameScreenState extends State<GameScreen> {
   late final SfxController _sfx;
   late final BgmController _bgm;
   bool _finAvisado = false;
+  bool _pedirPunto = false;
+  bool _arrastro = false;
+  Offset? _origenToque;
+  Offset? _ultimoToque;
 
   @override
   void initState() {
     super.initState();
-    _session = widget.session ?? LocalGameSession();
+    _session = widget.session ?? LocalGameSession(mapa: 'bahia_bigote');
     _session.addListener(_onSessionChanged);
     _sfx = SfxController(session: _session);
     _sfx.attach();
@@ -221,17 +227,68 @@ class _GameScreenState extends State<GameScreen> {
                       builder: (context, box) {
                         return GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onScaleStart: (_) {
+                          onScaleStart: (details) {
                             _lookZoomAtStart = _game.lookZoom;
+                            _origenToque = details.localFocalPoint;
+                            _ultimoToque = details.localFocalPoint;
+                            _arrastro = false;
                             _game.beginUserLook();
                           },
                           onScaleUpdate: (details) {
+                            _ultimoToque = details.localFocalPoint;
+                            final origen = _origenToque;
+                            if (origen != null &&
+                                (details.localFocalPoint - origen).distance > 12) {
+                              _arrastro = true;
+                            }
                             _onLookScale(details, box.biggest);
                           },
-                          onScaleEnd: (_) => _game.endUserLook(),
+                          onScaleEnd: (details) {
+                            _game.endUserLook();
+                            final punto = _ultimoToque;
+                            if (_pedirPunto &&
+                                !_arrastro &&
+                                punto != null &&
+                                details.pointerCount < 2) {
+                              final mundo = _game.mundoEn(
+                                punto,
+                                box.biggest,
+                              );
+                              _session.apply(
+                                UseItem(
+                                  playerId: _actor,
+                                  item: 1,
+                                  x: mundo.x,
+                                  y: mundo.y,
+                                ),
+                              );
+                              setState(() => _pedirPunto = false);
+                            }
+                          },
                           child: Stack(
                             children: [
                               GameWidget<CrazyGame>(game: _game),
+                              if (_pedirPunto)
+                                const Positioned(
+                                  left: 8,
+                                  bottom: 8,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: Color(0xF0171A3D),
+                                      borderRadius: BorderRadius.all(Radius.circular(8)),
+                                    ),
+                                    child: Padding(
+                                      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      child: Text(
+                                        'Toca el mapa',
+                                        style: TextStyle(
+                                          color: Color(0xFFFFF3E3),
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               Positioned(
                                 left: 6,
                                 top: 6,
@@ -240,7 +297,14 @@ class _GameScreenState extends State<GameScreen> {
                               Positioned(
                                 right: 6,
                                 top: 6,
-                                child: GameRoster(state: _session.state),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    GameRoster(state: _session.state),
+                                    const SizedBox(height: 6),
+                                    MinimapaBatalla(juego: _game, session: _session),
+                                  ],
+                                ),
                               ),
                             ],
                           ),
@@ -248,6 +312,11 @@ class _GameScreenState extends State<GameScreen> {
                       },
                     ),
                   ),
+                ),
+                HudBatalla(
+                  session: _session,
+                  controlado: _actor,
+                  alElegirTeletransporte: () => setState(() => _pedirPunto = true),
                 ),
                 const Expanded(child: _FramePanel()),
                 ColoredBox(
