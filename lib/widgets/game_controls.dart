@@ -246,18 +246,7 @@ class _GameControlsState extends State<GameControls> {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            RetroColors.panelLight,
-            RetroColors.panel,
-            RetroColors.panelDark,
-          ],
-        ),
-        border: Border(top: BorderSide(color: RetroColors.gold, width: 2)),
-      ),
+      decoration: const BoxDecoration(color: Color(0xFF1B2A6B)),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
         child: Column(
@@ -322,7 +311,8 @@ class _GameControlsState extends State<GameControls> {
                     enabled: widget.enabled,
                     label: '▲',
                     fontSize: 20,
-                    color: RetroColors.muteFill,
+                    color: const Color(0xFF2A3878),
+                    textColor: Colors.white,
                     onDown: () => _setAimUp(true),
                     onUp: () => _setAimUp(false),
                   ),
@@ -333,7 +323,8 @@ class _GameControlsState extends State<GameControls> {
                     enabled: widget.enabled,
                     label: '▼',
                     fontSize: 20,
-                    color: RetroColors.muteFill,
+                    color: const Color(0xFF2A3878),
+                    textColor: Colors.white,
                     onDown: () => _setAimDown(true),
                     onUp: () => _setAimDown(false),
                   ),
@@ -358,11 +349,11 @@ class _GameControlsState extends State<GameControls> {
                   child: _HoldButton(
                     enabled: widget.enabled,
                     label: _charge != null ? 'SUELTA' : 'DISPARAR',
-                    fontSize: 18,
-                    height: 58,
-                    color: RetroColors.fire,
-                    textColor: RetroColors.goldLight,
-                    letterSpacing: 2,
+                    fontSize: 16,
+                    height: 48,
+                    color: const Color(0xFFFF7A1A),
+                    textColor: Colors.white,
+                    letterSpacing: 1,
                     onDown: _fireDown,
                     onUp: _fireUp,
                   ),
@@ -415,24 +406,6 @@ class _PowerModeRow extends StatelessWidget {
           ),
           const SizedBox(width: 4),
         ],
-        const Spacer(),
-        Flexible(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerRight,
-            child: Text(
-              mode == PowerMode.bar
-                  ? 'MANTÉN DISPARAR Y SUELTA'
-                  : 'TOCA EL MEDIDOR PARA CAMBIAR',
-              style: const TextStyle(
-                fontSize: 9,
-                letterSpacing: 0.6,
-                fontWeight: FontWeight.w700,
-                color: RetroColors.inkSoft,
-              ),
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -453,24 +426,25 @@ class _ModeChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Listener(
       onPointerDown: onTap == null ? null : (_) => onTap!(),
-      child: Container(
-        height: 20,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        alignment: Alignment.center,
-        decoration: selected
-            ? RetroTheme.bevelButton(RetroColors.gold, radius: 6, pressed: true)
-            : RetroTheme.metalPanel(radius: 6, sunken: true),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 9,
-            height: 1,
-            letterSpacing: 1,
-            fontWeight: FontWeight.w900,
-            color: selected ? RetroColors.panelDark : RetroColors.inkSoft,
+        child: Container(
+          height: 26,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFFFF7A1A) : const Color(0xFF2A3878),
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              height: 1,
+              letterSpacing: 0.6,
+              fontWeight: FontWeight.w800,
+              color: selected ? Colors.white : const Color(0xFFD5E2FF),
+            ),
           ),
         ),
-      ),
     );
   }
 }
@@ -488,7 +462,7 @@ class _PanelLabel extends StatelessWidget {
         fontSize: 10,
         letterSpacing: 1.4,
         fontWeight: FontWeight.w900,
-        color: RetroColors.gold,
+        color: Colors.white,
       ),
     );
   }
@@ -530,35 +504,24 @@ class _SpeechRow extends StatelessWidget {
                 color: RetroColors.ink,
               ),
               decoration: InputDecoration(
-                hintText: 'Escribe…',
-                hintStyle: const TextStyle(color: RetroColors.inkSoft),
+                hintText: 'Escribe...',
+                hintStyle: const TextStyle(color: Color(0xFF9AABD4)),
                 counterText: '',
                 filled: true,
-                fillColor: RetroColors.slot,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
+                fillColor: const Color(0xFF121C44),
+                prefixIcon: const Icon(Icons.chat_bubble_outline_rounded, color: Color(0xFF9AABD4), size: 18),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(
-                    color: RetroColors.slotLine,
-                    width: 1.6,
-                  ),
+                  borderRadius: BorderRadius.circular(22),
+                  borderSide: BorderSide.none,
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(
-                    color: RetroColors.slotLine,
-                    width: 1.6,
-                  ),
+                  borderRadius: BorderRadius.circular(22),
+                  borderSide: BorderSide.none,
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(
-                    color: RetroColors.gold,
-                    width: 1.8,
-                  ),
+                  borderRadius: BorderRadius.circular(22),
+                  borderSide: const BorderSide(color: Color(0xFFFF7A1A), width: 1.4),
                 ),
               ),
             ),
@@ -572,10 +535,11 @@ class _SpeechRow extends StatelessWidget {
             child: _HoldButton(
               enabled: enabled,
               label: 'MIC',
-              fontSize: 13,
+              fontSize: 12,
               height: 44,
               compact: true,
-              color: RetroColors.muteFill,
+              color: const Color(0xFF3D6DFF),
+              textColor: Colors.white,
               onDown: onStartVoice ?? () {},
               onUp: () {},
             ),
@@ -587,11 +551,11 @@ class _SpeechRow extends StatelessWidget {
           child: _HoldButton(
             enabled: enabled,
             label: 'ENVIAR',
-            fontSize: 14,
+            fontSize: 13,
             height: 44,
             compact: true,
-            color: RetroColors.gold,
-            textColor: RetroColors.panelDark,
+            color: const Color(0xFFFF7A1A),
+            textColor: Colors.white,
             onDown: onSend,
             onUp: () {},
           ),
@@ -640,7 +604,10 @@ class _VoiceRow extends StatelessWidget {
           child: SizedBox(
             height: 44,
             child: DecoratedBox(
-              decoration: RetroTheme.metalPanel(radius: 10, sunken: true),
+              decoration: BoxDecoration(
+                color: const Color(0xFF121C44),
+                borderRadius: BorderRadius.circular(22),
+              ),
               child: Stack(
                 children: [
                   Align(
@@ -690,8 +657,8 @@ class _VoiceRow extends StatelessWidget {
             fontSize: 14,
             height: 44,
             compact: true,
-            color: RetroColors.gold,
-            textColor: RetroColors.panelDark,
+            color: const Color(0xFFFF7A1A),
+            textColor: Colors.white,
             onDown: onSend,
             onUp: () {},
           ),
@@ -763,9 +730,12 @@ class _PowerButton extends StatelessWidget {
         duration: const Duration(milliseconds: 120),
         opacity: enabled ? 1 : 0.45,
         child: Container(
-          height: 58,
+          height: 48,
           padding: const EdgeInsets.fromLTRB(8, 5, 8, 6),
-          decoration: RetroTheme.metalPanel(radius: 10, sunken: true),
+          decoration: BoxDecoration(
+            color: const Color(0xFF152456),
+            borderRadius: BorderRadius.circular(14),
+          ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -788,7 +758,6 @@ class _PowerButton extends StatelessWidget {
                       letterSpacing: 0.8,
                       color: fill,
                       fontWeight: FontWeight.w900,
-                      shadows: RetroTheme.outlineShadows(),
                     ),
                   ),
                 ],
@@ -881,8 +850,8 @@ class _HoldButton extends StatefulWidget {
     required this.onUp,
     this.height = 56,
     this.fontSize = 26,
-    this.color = RetroColors.panelLight,
-    this.textColor = RetroColors.ink,
+    this.color = const Color(0xFF2A3878),
+    this.textColor = Colors.white,
     this.letterSpacing = 0,
     this.compact = false,
   });
@@ -934,10 +903,11 @@ class _HoldButtonState extends State<_HoldButton> {
               ? const EdgeInsets.symmetric(horizontal: 12)
               : EdgeInsets.zero,
           alignment: Alignment.center,
-          decoration: RetroTheme.bevelButton(
-            widget.color,
-            pressed: _pressed,
-            crisp: widget.compact,
+          decoration: BoxDecoration(
+            color: _pressed
+                ? Color.alphaBlend(const Color(0x33000000), widget.color)
+                : widget.color,
+            borderRadius: BorderRadius.circular(widget.compact ? 22 : 16),
           ),
           child: Text(
             widget.label,
@@ -947,9 +917,6 @@ class _HoldButtonState extends State<_HoldButton> {
               letterSpacing: widget.letterSpacing,
               color: widget.textColor,
               fontWeight: widget.compact ? FontWeight.w800 : FontWeight.w900,
-              shadows: widget.compact
-                  ? null
-                  : RetroTheme.outlineShadows(const Color(0x99000000)),
             ),
           ),
         ),

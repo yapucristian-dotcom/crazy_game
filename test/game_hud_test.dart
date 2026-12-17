@@ -19,11 +19,12 @@ void main() {
       ),
     );
 
-    expect(find.text('JUGADOR 1'), findsOneWidget);
+    expect(find.text('Salir'), findsOneWidget);
+    expect(find.text('CRAZYCAT'), findsOneWidget);
+    expect(find.text('JUGADOR 1'), findsNothing);
     expect(find.text('JUGADOR 2'), findsNothing);
-    expect(find.textContaining('TURNO'), findsOneWidget);
     expect(find.text('100'), findsNothing);
-    expect(find.text('ÁNGULO 45°'), findsOneWidget);
+    expect(find.text('Viento'), findsOneWidget);
     expect(session.state.activePlayerId, PlayerId.player1);
   });
 

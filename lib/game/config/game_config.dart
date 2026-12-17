@@ -54,6 +54,11 @@ class GameConfig {
   static const double projectileRadius = 3.5;
   static const int projectileSubsteps = 3;
 
+  /// Tope de un proyectil, en subpasos. Si para entonces no tocó nada, el tiro
+  /// se da por fallado y el turno sigue. 8 s de vuelo bastan para cualquier parábola.
+  static const int maxProjectileSubsteps =
+      ticksPerSecond * projectileSubsteps * 8;
+
   static const double explosionRadius = 32;
   static const double explosionDuration = 0.4;
   static const double aftermathDuration = 0.3;

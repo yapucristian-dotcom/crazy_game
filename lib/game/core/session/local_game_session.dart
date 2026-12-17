@@ -58,6 +58,11 @@ class LocalGameSession implements GameSession {
   /// 1 = apuntar al cielo, -1 = bajar el cañón, 0 = soltar.
   int _heldAim = 0;
 
+  /// Último impacto de la ráfaga. La explosión espera a que no quede ningún
+  /// fragmento: si se abre al caer el primero, los demás desaparecen y, si
+  /// todos salen juntos del mapa, el turno se quedaba en vuelo para siempre.
+  ({double x, double y, double radius})? _estallido;
+
   @override
   GameState get state => _state;
 
@@ -394,6 +399,7 @@ class LocalGameSession implements GameSession {
           break;
         }
       }
+      _cerrarVueloSiTermino();
       hudDirty = true;
     }
 
@@ -443,10 +449,8 @@ class LocalGameSession implements GameSession {
       return false;
     }
 
-    if (_collision.vanishesWithoutExplosion(projectile, terreno)) {
-      if (_state.enVuelo.length <= 1) {
-        _finishShot();
-      }
+    if (_collision.vanishesWithoutExplosion(projectile, terreno) ||
+        projectile.age > GameConfig.maxProjectileSubsteps) {
       return true;
     }
 
@@ -493,10 +497,26 @@ class LocalGameSession implements GameSession {
       attacker: projectile.owner,
       immobilize: projectile.immobilize,
     );
-    final quedan = _state.enVuelo.where((otro) => !identical(otro, projectile));
-    if (quedan.isEmpty) {
-      _turns.beginExplosion(_state, x: x, y: y, radius: radio);
+    _estallido = (x: x, y: y, radius: radio);
+  }
+
+  /// Sin balas en el aire: explota si alguna tocó, o pasa el turno si todas fallaron.
+  void _cerrarVueloSiTermino() {
+    if (_state.phase != TurnPhase.projectileFlight || _state.enVuelo.isNotEmpty) {
+      return;
     }
+    final boom = _estallido;
+    _estallido = null;
+    if (boom != null) {
+      _turns.beginExplosion(
+        _state,
+        x: boom.x,
+        y: boom.y,
+        radius: boom.radius,
+      );
+      return;
+    }
+    _finishShot();
   }
 
   void _applyFallDeaths() {
@@ -608,6 +628,7 @@ class LocalGameSession implements GameSession {
   }) {
     _heldMove = 0;
     _heldAim = 0;
+    _estallido = null;
     final roster = seats ??
         const [
           MatchSeat(id: PlayerId.player1, team: 0),

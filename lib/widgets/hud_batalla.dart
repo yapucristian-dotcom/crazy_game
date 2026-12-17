@@ -42,10 +42,13 @@ class HudBatalla extends StatelessWidget {
     final carga = yo.firePowerFraction ?? yo.lastPower ?? 0;
     final turno = state.activePlayer;
 
-    return Material(
-      color: const Color(0xF0171A3D),
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: Color(0xFF1B2A6B),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -53,89 +56,106 @@ class HudBatalla extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    miTurno ? 'TU TURNO  ${turno.tag}' : 'TURNO  ${turno.tag}',
+                    'TURNO  ${turno.tag}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      color: Color(0xFFFFF3E3),
+                      color: Colors.white,
                       fontWeight: FontWeight.w800,
+                      fontSize: 15,
                     ),
                   ),
                 ),
                 Text(
-                  'último: $ultimo',
-                  style: const TextStyle(color: Color(0xFFFFC43D), fontSize: 12),
+                  'Último: $ultimo',
+                  style: const TextStyle(color: Color(0xFFD5E2FF), fontSize: 12),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             _BarraFuerza(carga: carga.toDouble(), ultimo: yo.lastPower),
+            const SizedBox(height: 6),
             Row(
               children: [
+                Icon(Icons.air_rounded, size: 14, color: const Color(0xFFFFC56A)),
+                const SizedBox(width: 4),
                 Text(
                   'VIENTO $flecha ${viento.abs().toStringAsFixed(0)}',
                   style: const TextStyle(
-                    color: Color(0xFFFFC43D),
+                    color: Color(0xFFFFC56A),
                     fontWeight: FontWeight.w800,
+                    fontSize: 12,
                   ),
                 ),
                 const Spacer(),
+                const Icon(Icons.hourglass_bottom_rounded, size: 13, color: Colors.white70),
+                const SizedBox(width: 3),
                 Text(
                   '${state.turnSecondsLeft}s',
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
                 ),
                 const SizedBox(width: 8),
                 Text(
                   'ÁNGULO $angulo°',
-                  style: const TextStyle(color: Color(0xFFFFF3E3)),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              mobile.nombre,
-              style: const TextStyle(color: Color(0xFFFFB067), fontSize: 12),
-            ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             Row(
               children: [
-                for (var i = 1; i <= 3; i++)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: ChoiceChip(
-                      label: Text(
-                        i == 3
-                            ? (state.ssSiempre
-                                ? 'SS'
-                                : 'SS ${yo.ssCharge.round()}/${GameConfig.ssUmbral.round()}')
-                            : '$i',
-                      ),
-                      selected: yo.selectedShot == i,
-                      onSelected: miTurno && (i != 3 || ssListo)
-                          ? (_) => session.apply(SelectShot(playerId: yo.id, shot: i))
-                          : null,
-                    ),
+                Expanded(
+                  child: Text(
+                    mobile.nombre,
+                    style: const TextStyle(color: Color(0xFFFFB067), fontSize: 13, fontWeight: FontWeight.w700),
                   ),
-                const Spacer(),
-                Text(
-                  'MOV $queda%',
-                  style: const TextStyle(
-                    color: Color(0xFF3BD16F),
-                    fontWeight: FontWeight.w700,
+                ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1F8F4E),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    child: Text(
+                      'MOV $queda%',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 11,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (var i = 1; i <= 3; i++) ...[
+                  if (i > 1) const SizedBox(width: 8),
+                  Expanded(
+                    child: _BotonTiro(
+                      etiqueta: i == 3 ? 'SS' : '$i',
+                      elegido: yo.selectedShot == i,
+                      activo: miTurno && (i != 3 || ssListo),
+                      onPressed: () => session.apply(SelectShot(playerId: yo.id, shot: i)),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 8),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
                   for (var i = 0; i < CatalogoMobiles.items.length; i++)
                     Padding(
-                      padding: const EdgeInsets.only(right: 4),
-                      child: ActionChip(
-                        label: Text('${CatalogoMobiles.items[i]} ${yo.items[i]}'),
+                      padding: const EdgeInsets.only(right: 8),
+                      child: _BotonItem(
+                        icono: _iconoItem(i),
+                        texto: '${CatalogoMobiles.items[i]} ${yo.items[i]}',
                         onPressed: miTurno && yo.items[i] > 0 && !yo.itemUsado
                             ? () {
                                 if (i == 1) {
@@ -150,7 +170,7 @@ class HudBatalla extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 8),
             Row(
               children: [
                 _EquipoHp(titulo: 'NARANJA', color: const Color(0xFFFF6A00), team: 0, state: state),
@@ -159,6 +179,113 @@ class HudBatalla extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+IconData _iconoItem(int indice) {
+  return switch (indice) {
+    0 => Icons.replay_rounded,
+    1 => Icons.local_shipping_rounded,
+    2 => Icons.favorite_rounded,
+    3 => Icons.air_rounded,
+    4 => Icons.shield_rounded,
+    _ => Icons.bolt_rounded,
+  };
+}
+
+class _BotonTiro extends StatelessWidget {
+  const _BotonTiro({
+    required this.etiqueta,
+    required this.elegido,
+    required this.activo,
+    required this.onPressed,
+  });
+
+  final String etiqueta;
+  final bool elegido;
+  final bool activo;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final fondo = elegido ? const Color(0xFFFF7A1A) : const Color(0xFF31407F);
+    return Opacity(
+      opacity: activo || elegido ? 1 : 0.45,
+      child: Material(
+        color: fondo,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: activo ? onPressed : null,
+          borderRadius: BorderRadius.circular(14),
+          child: SizedBox(
+            height: 40,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (elegido) ...[
+                  const Icon(Icons.check_rounded, color: Colors.white, size: 16),
+                  const SizedBox(width: 4),
+                ],
+                Text(
+                  etiqueta,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BotonItem extends StatelessWidget {
+  const _BotonItem({
+    required this.icono,
+    required this.texto,
+    required this.onPressed,
+  });
+
+  final IconData icono;
+  final String texto;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final activo = onPressed != null;
+    return Opacity(
+      opacity: activo ? 1 : 0.45,
+      child: Material(
+        color: const Color(0xFF2A3878),
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icono, size: 15, color: Colors.white),
+                const SizedBox(width: 6),
+                Text(
+                  texto,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -181,7 +308,7 @@ class _BarraFuerza extends StatelessWidget {
           return Stack(
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(8),
                 child: LinearProgressIndicator(
                   value: carga.clamp(0, 1).toDouble(),
                   minHeight: 10,
@@ -227,7 +354,14 @@ class _EquipoHp extends StatelessWidget {
         if (jugador.team == team) jugador,
     ];
     return Expanded(
-      child: Column(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: const Color(0xFF152456),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
@@ -262,12 +396,14 @@ class _EquipoHp extends StatelessWidget {
               borderRadius: BorderRadius.circular(2),
               child: LinearProgressIndicator(
                 value: (jugador.hp / GameConfig.maxHp).clamp(0, 1).toDouble(),
-                minHeight: 4,
+                minHeight: 5,
                 backgroundColor: const Color(0xFF232857),
                 color: color,
               ),
             ),
         ],
+          ),
+        ),
       ),
     );
   }

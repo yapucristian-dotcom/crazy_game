@@ -205,7 +205,7 @@ class _GameScreenState extends State<GameScreen> {
       },
       child: Scaffold(
         resizeToAvoidBottomInset: false,
-        backgroundColor: RetroColors.frame,
+        backgroundColor: const Color(0xFF7EC8F0),
         body: Stack(
           children: [
             Column(
@@ -317,7 +317,7 @@ class _GameScreenState extends State<GameScreen> {
                 ),
                 const Expanded(child: _FramePanel()),
                 ColoredBox(
-                  color: RetroColors.panelDark,
+                  color: const Color(0xFF1B2A6B),
                   child: SafeArea(
                     top: false,
                     child: Padding(
@@ -440,18 +440,9 @@ class _FramePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [RetroColors.frame, RetroColors.panelDark],
-        ),
-        border: Border(
-          top: BorderSide(color: RetroColors.goldDark, width: 1.5),
-        ),
-      ),
-      child: const SizedBox.expand(),
+    return const ColoredBox(
+      color: Color(0xFF1B2A6B),
+      child: SizedBox.expand(),
     );
   }
 }

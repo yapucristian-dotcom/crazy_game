@@ -38,7 +38,7 @@ void main() {
     expect(find.byType(GameHud), findsOneWidget);
     expect(find.byType(GameControls), findsOneWidget);
     expect(find.text('DISPARAR'), findsOneWidget);
-    expect(find.textContaining('TURNO'), findsOneWidget);
+    expect(find.text('CRAZYCAT'), findsOneWidget);
 
     final hudBottom = tester.getBottomLeft(find.byType(GameHud)).dy;
     final controlsTop = tester.getTopLeft(find.byType(GameControls)).dy;

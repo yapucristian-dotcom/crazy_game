@@ -247,6 +247,28 @@ void main() {
     expect(session.state.phase, TurnPhase.idleTurn);
   });
 
+  test('Un disparo que se abre y sale del mapa no deja el turno congelado', () {
+    final session = LocalGameSession(openingPlayer: PlayerId.player1);
+    final player = session.state.player1;
+    player.mobile = 'michilaser';
+    player.selectedShot = 2;
+    player.angleRad = math.pi / 2;
+    player.firePower = FirePower.strong;
+    // Ya casi fuera del cielo: los dos fragmentos cruzan el borde juntos.
+    player.y = -40;
+
+    session.apply(const Fire(playerId: PlayerId.player1));
+
+    for (var i = 0; i < 120 && session.state.phase == TurnPhase.projectileFlight; i++) {
+      session.apply(const Tick());
+    }
+
+    expect(session.state.phase, TurnPhase.idleTurn);
+    expect(session.state.projectile, isNull);
+    expect(session.state.carves, isEmpty);
+    expect(session.state.activePlayerId, PlayerId.player2);
+  });
+
   test('Al impactar el terreno hay explosión y cráter', () {
     final session = LocalGameSession(openingPlayer: PlayerId.player1);
     _plantOnPeak(session, PlayerId.player1);

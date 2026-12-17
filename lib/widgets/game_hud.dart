@@ -1,15 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
-import '../game/config/game_config.dart';
 import '../game/core/models/game_state.dart';
-import '../game/core/models/player_state.dart';
-import '../game/core/models/turn_phase.dart';
-import '../theme/retro_theme.dart';
 
-/// Barra superior estilo GunBound: placa metálica con el turno, el nombre en
-/// el color del equipo y un dial de ángulo. Las vidas van bajo cada gato.
+/// Barra sobre el escenario: salir, reloj, marca, viento y sonido.
+/// El turno y el ángulo viven en el panel de abajo.
 class GameHud extends StatelessWidget {
   const GameHud({
     super.key,
@@ -26,37 +20,29 @@ class GameHud extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-      padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-      decoration: RetroTheme.metalPanel(radius: 12),
-      child: IntrinsicHeight(
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF7EC8F0), Color(0xFFB7E4FB)],
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _BevelIconButton(
-              color: RetroColors.exitFill,
-              icon: Icons.logout_rounded,
-              label: 'SALIR',
-              semantics: 'Salir de la partida',
-              onPressed: onBack,
-            ),
+            _SalirPill(onPressed: onBack),
             const SizedBox(width: 8),
-            _RelojTurno(segundos: state.turnSecondsLeft, tope: state.turnLimitSeconds),
-            const SizedBox(width: 8),
-            Expanded(child: _TurnPlate(state: state)),
-            const SizedBox(width: 8),
+            _RelojTurno(segundos: state.turnSecondsLeft),
+            const Expanded(child: _MarcaCrazy()),
             _VientoCaja(viento: state.wind),
             if (onToggleMute != null) ...[
               const SizedBox(width: 8),
               Tooltip(
                 message: muted ? 'Activar sonido' : 'Silenciar',
-                child: _BevelIconButton(
-                  color: muted ? RetroColors.powerStrong : RetroColors.muteFill,
-                  icon: muted
-                      ? Icons.volume_off_rounded
-                      : Icons.volume_up_rounded,
-                  semantics: muted ? 'Activar sonido' : 'Silenciar',
+                child: _SonidoBoton(
+                  muted: muted,
                   onPressed: onToggleMute!,
                 ),
               ),
@@ -68,56 +54,39 @@ class GameHud extends StatelessWidget {
   }
 }
 
-class _BevelIconButton extends StatelessWidget {
-  const _BevelIconButton({
-    required this.color,
-    required this.icon,
-    required this.semantics,
-    required this.onPressed,
-    this.label,
-  });
+class _SalirPill extends StatelessWidget {
+  const _SalirPill({required this.onPressed});
 
-  final Color color;
-  final IconData icon;
-  final String semantics;
-  final String? label;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: semantics,
+      label: 'Salir de la partida',
       child: Material(
-        color: Colors.transparent,
+        color: const Color(0xFFE23B4A),
+        borderRadius: BorderRadius.circular(18),
+        elevation: 2,
+        shadowColor: const Color(0x55B42330),
         child: InkWell(
           onTap: onPressed,
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            width: 52,
-            height: 52,
-            alignment: Alignment.center,
-            decoration: RetroTheme.bevelButton(color),
-            child: Column(
+          borderRadius: BorderRadius.circular(18),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: label == null ? 28 : 20, color: Colors.white),
-                if (label != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    label!,
-                    style: TextStyle(
-                      fontSize: 9,
-                      height: 1,
-                      letterSpacing: 1.1,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      shadows: RetroTheme.outlineShadows(
-                        const Color(0x88000000),
-                      ),
-                    ),
+                Icon(Icons.logout_rounded, color: Colors.white, size: 16),
+                SizedBox(width: 4),
+                Text(
+                  'Salir',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
                   ),
-                ],
+                ),
               ],
             ),
           ),
@@ -128,26 +97,30 @@ class _BevelIconButton extends StatelessWidget {
 }
 
 class _RelojTurno extends StatelessWidget {
-  const _RelojTurno({required this.segundos, required this.tope});
+  const _RelojTurno({required this.segundos});
 
   final int segundos;
-  final int tope;
 
   @override
   Widget build(BuildContext context) {
-    final avance = tope <= 0 ? 0.0 : (segundos / tope).clamp(0.0, 1.0);
-    return SizedBox(
-      width: 44,
-      height: 44,
-      child: CustomPaint(
-        painter: _RelojPainter(avance: avance),
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: Color(0xFFFF8A1E),
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(color: Color(0x33C45A00), blurRadius: 6, offset: Offset(0, 2)),
+        ],
+      ),
+      child: SizedBox(
+        width: 44,
+        height: 44,
         child: Center(
           child: Text(
             '$segundos',
             style: const TextStyle(
-              color: Color(0xFFFF8A1F),
+              color: Colors.white,
               fontWeight: FontWeight.w900,
-              fontSize: 14,
+              fontSize: 16,
             ),
           ),
         ),
@@ -156,32 +129,28 @@ class _RelojTurno extends StatelessWidget {
   }
 }
 
-class _RelojPainter extends CustomPainter {
-  _RelojPainter({required this.avance});
-
-  final double avance;
+class _MarcaCrazy extends StatelessWidget {
+  const _MarcaCrazy();
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final centro = Offset(size.width / 2, size.height / 2);
-    final radio = size.width / 2 - 3;
-    final arco = Rect.fromCircle(center: centro, radius: radio);
-    canvas.drawCircle(centro, radio, Paint()..color = const Color(0xFF232857));
-    canvas.drawArc(
-      arco,
-      -math.pi / 2,
-      math.pi * 2 * avance,
-      false,
-      Paint()
-        ..color = const Color(0xFFFF6A00)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..strokeCap = StrokeCap.round,
+  Widget build(BuildContext context) {
+    return const Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('🐱', style: TextStyle(fontSize: 20, height: 1)),
+        Text(
+          'CRAZYCAT',
+          style: TextStyle(
+            color: Color(0xFFFF7A18),
+            fontWeight: FontWeight.w900,
+            fontSize: 13,
+            letterSpacing: 0.6,
+            height: 1.05,
+          ),
+        ),
+      ],
     );
   }
-
-  @override
-  bool shouldRepaint(covariant _RelojPainter oldDelegate) => oldDelegate.avance != avance;
 }
 
 class _VientoCaja extends StatelessWidget {
@@ -195,112 +164,80 @@ class _VientoCaja extends StatelessWidget {
         ? Icons.arrow_back_rounded
         : viento > 0.5
             ? Icons.arrow_forward_rounded
-            : Icons.horizontal_rule_rounded;
-    return Container(
-      width: 58,
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      decoration: RetroTheme.metalPanel(radius: 10, sunken: true),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Text(
-            'VIENTO',
-            style: TextStyle(
-              color: Color(0xFFB9C6E4),
-              fontSize: 8,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.6,
-            ),
-          ),
-          Icon(flecha, color: const Color(0xFF3D8BFF), size: 16),
-          Text(
-            viento.abs().toStringAsFixed(0),
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w900,
-              fontSize: 13,
-            ),
-          ),
+            : Icons.remove_rounded;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xFF24356E),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [
+          BoxShadow(color: Color(0x22000000), blurRadius: 6, offset: Offset(0, 2)),
         ],
       ),
-    );
-  }
-}
-
-class _TurnPlate extends StatelessWidget {
-  const _TurnPlate({required this.state});
-
-  final GameState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final active = state.activePlayer;
-    final angle = GameConfig.radToDeg(active.angleRad).round();
-    final color = RetroColors.ofTeam(active.team);
-    final phaseLabel = switch (state.phase) {
-      TurnPhase.gameOver => 'FIN',
-      TurnPhase.projectileFlight => 'VUELO',
-      TurnPhase.explosion => 'BOOM',
-      TurnPhase.aftermath || TurnPhase.checkWinner => '…',
-      TurnPhase.idleTurn => 'TURNO',
-    };
-
-    return Container(
-      constraints: const BoxConstraints(minHeight: 52),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: RetroTheme.metalPanel(radius: 10, sunken: true),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Viento',
+              style: TextStyle(
+                color: Color(0xFFD5E2FF),
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Row(
               mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Icon(flecha, color: const Color(0xFF8EB6FF), size: 14),
+                const SizedBox(width: 2),
                 Text(
-                  '—  $phaseLabel  —',
+                  viento.abs().toStringAsFixed(0),
                   style: const TextStyle(
-                    fontSize: 9,
-                    height: 1,
-                    letterSpacing: 1.6,
-                    fontWeight: FontWeight.w800,
-                    color: RetroColors.gold,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  active.displayName ?? active.id.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 17,
-                    height: 1.05,
+                    color: Colors.white,
                     fontWeight: FontWeight.w900,
-                    letterSpacing: 0.4,
-                    color: color,
-                    shadows: RetroTheme.outlineShadows(),
+                    fontSize: 14,
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              'ÁNGULO $angle°',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.4,
-                color: RetroColors.ink,
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
+class _SonidoBoton extends StatelessWidget {
+  const _SonidoBoton({required this.muted, required this.onPressed});
+
+  final bool muted;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: muted ? 'Activar sonido' : 'Silenciar',
+      child: Material(
+        color: const Color(0xFF3D6DFF),
+        borderRadius: BorderRadius.circular(14),
+        elevation: 2,
+        shadowColor: const Color(0x443D6DFF),
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(14),
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Icon(
+              muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+              color: Colors.white,
+              size: 20,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
