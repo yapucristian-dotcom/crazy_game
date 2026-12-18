@@ -339,4 +339,62 @@ void main() {
     expect(sesion.state.playerById(_rival).firePower, FirePower.strong);
     expect(sesion.state.playerById(PlayerId.player1).firePower, FirePower.strong);
   });
+
+  test('El fin de partida se pinta aunque falten crateres', () {
+    final sesion = _sesionInvitado();
+    sesion.ingestSnapshot({
+      'tick': 100,
+      'phase': 'idleTurn',
+      'active': 0,
+      'carveBase': 0,
+      'carveTotal': 2,
+      'carves': [
+        {'x': 10.0, 'y': 10.0, 'r': 8.0},
+        {'x': 20.0, 'y': 20.0, 'r': 8.0},
+      ],
+      'players': [
+        {'id': 0, 'x': 100.0, 'y': 100.0},
+        {'id': _rival.slot, 'x': 200.0, 'y': 100.0},
+      ],
+    });
+    sesion.ingestSnapshot({
+      'tick': 110,
+      'phase': 'explosion',
+      'active': 0,
+      'carveBase': 8,
+      'carveTotal': 12,
+      'carves': [
+        {'x': 30.0, 'y': 30.0, 'r': 8.0},
+        {'x': 40.0, 'y': 40.0, 'r': 8.0},
+        {'x': 50.0, 'y': 50.0, 'r': 8.0},
+        {'x': 60.0, 'y': 60.0, 'r': 8.0},
+      ],
+      'players': [
+        {'id': 0, 'x': 100.0, 'y': 100.0, 'hp': 0},
+        {'id': _rival.slot, 'x': 200.0, 'y': 100.0},
+      ],
+    });
+    expect(sesion.necesitaEstadoCompleto, isTrue);
+
+    sesion.ingestSnapshot({
+      'tick': 90,
+      'phase': 'gameOver',
+      'active': 0,
+      'winningTeam': 1,
+      'carveBase': 0,
+      'carveTotal': 3,
+      'carves': [
+        {'x': 10.0, 'y': 10.0, 'r': 8.0},
+        {'x': 20.0, 'y': 20.0, 'r': 8.0},
+        {'x': 70.0, 'y': 70.0, 'r': 8.0},
+      ],
+      'players': [
+        {'id': 0, 'x': 100.0, 'y': 100.0, 'hp': 0},
+        {'id': _rival.slot, 'x': 200.0, 'y': 100.0},
+      ],
+    });
+
+    expect(sesion.state.phase, TurnPhase.gameOver);
+    expect(sesion.state.winningTeam, 1);
+  });
 }

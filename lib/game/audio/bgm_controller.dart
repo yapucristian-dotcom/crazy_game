@@ -123,31 +123,31 @@ class BgmController {
     }
   }
 
+  /// Un stop nativo que no vuelve no puede dejar al jugador dentro de la
+  /// partida. Tras varias rondas el player de Android a veces se queda
+  /// esperando el release.
+  static const _topeAudio = Duration(milliseconds: 400);
+
+  static Future<void> _conTope(Future<void> Function() accion) async {
+    try {
+      await accion().timeout(_topeAudio);
+    } catch (_) {}
+  }
+
   static Future<void> _soltar() async {
     // Por si una partida anterior dejó el player de Flame en bucle.
     try {
       FlameAudio.bgm.isPlaying = false;
-      await FlameAudio.bgm.stop();
     } catch (_) {}
+    await _conTope(() => FlameAudio.bgm.stop());
     final player = _reproductor;
     if (player == null) {
       return;
     }
-    try {
-      await player.setVolume(0);
-    } catch (_) {}
-    try {
-      await player.pause();
-    } catch (_) {}
-    try {
-      await player.setReleaseMode(ReleaseMode.stop);
-    } catch (_) {}
-    try {
-      await player.stop();
-    } catch (_) {}
-    try {
-      await player.release();
-    } catch (_) {}
+    await _conTope(() => player.setVolume(0));
+    await _conTope(() => player.pause());
+    await _conTope(() => player.setReleaseMode(ReleaseMode.stop));
+    await _conTope(() => player.stop());
   }
 
   /// Baja la música mientras suena una nota de voz.

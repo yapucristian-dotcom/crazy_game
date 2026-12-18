@@ -11,4 +11,11 @@ void main() {
     await bgm.detach();
     await BgmController.callar();
   });
+
+  test('Callar termina aunque el audio nativo no responda', () async {
+    final bgm = BgmController();
+    await bgm.attach();
+    await BgmController.callar().timeout(const Duration(seconds: 2));
+    await bgm.detach();
+  });
 }

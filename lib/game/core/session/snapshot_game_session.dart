@@ -51,6 +51,7 @@ class SnapshotGameSession implements GameSession {
   int _tickAlSoltarPaso = -1;
   bool _huecoEnCrateres = false;
   bool _prediciendoDisparo = false;
+  bool _balaDetenida = false;
   bool _potenciaPredicha = false;
   int _ultimoTick = -1;
   int _tickAlDisparar = -1;
@@ -296,6 +297,7 @@ class SnapshotGameSession implements GameSession {
         return;
       }
       _prediciendoDisparo = false;
+      _balaDetenida = false;
     }
     // El fin puede llegar con un reloj menor que el último vuelo. No
     // retrocedemos la marca: un paquete de vuelo rezagado no debe reabrir
@@ -305,6 +307,7 @@ class SnapshotGameSession implements GameSession {
     }
     if (_anfitrionYaDisparo(json)) {
       _prediciendoDisparo = false;
+      _balaDetenida = false;
     }
     _applySnapshot(json);
     _notify();
@@ -368,6 +371,7 @@ class SnapshotGameSession implements GameSession {
     return phaseName == TurnPhase.projectileFlight.name ||
         phaseName == TurnPhase.explosion.name ||
         phaseName == TurnPhase.aftermath.name ||
+        phaseName == TurnPhase.gameOver.name ||
         (phaseName == TurnPhase.idleTurn.name &&
             _readInt(json['active']) != localPlayerId.slot);
   }
@@ -411,6 +415,7 @@ class SnapshotGameSession implements GameSession {
     _state.rafaga.clear();
     _state.phase = TurnPhase.projectileFlight;
     _prediciendoDisparo = true;
+    _balaDetenida = false;
     _tickAlDisparar = _state.tick;
     _notify();
   }
@@ -431,6 +436,7 @@ class SnapshotGameSession implements GameSession {
           )) {
         // El hoyo y el daño los pinta el anfitrion; aqui solo dejamos de
         // integrar para que la bala no atraviese el mapa.
+        _balaDetenida = true;
         return;
       }
     }
@@ -438,6 +444,11 @@ class SnapshotGameSession implements GameSession {
 
   void _predictTick() {
     if (_prediciendoDisparo && _state.projectile != null) {
+      // Tras el impacto la bala se queda quieta hasta la foto del anfitrion.
+      // Seguir avisando a 60 Hz en ese hueco congelaba los botones del final.
+      if (_balaDetenida) {
+        return;
+      }
       _avanzarProyectil();
       _notify();
       return;
@@ -618,6 +629,7 @@ class SnapshotGameSession implements GameSession {
     _ultimoTick = -1;
     _huecoEnCrateres = false;
     _prediciendoDisparo = false;
+    _balaDetenida = false;
     _potenciaPredicha = false;
     _tickAlDisparar = -1;
     _heldMove = 0;
