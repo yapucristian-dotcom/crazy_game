@@ -1,3 +1,4 @@
+import 'package:crazy_game/game/assets/cargar_mapa.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:crazy_game/game/config/game_config.dart';
@@ -7,6 +8,8 @@ import 'package:crazy_game/game/core/models/terrain_mask.dart';
 import 'package:crazy_game/game/core/systems/physics_system.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('Se puede caminar debajo del techo central', () {
     final terrain = TerrainMask.valleyIsland(
       width: GameConfig.worldWidth,
@@ -118,5 +121,32 @@ void main() {
 
     fisica.face(jugador, -1);
     expect(CatalogoMobiles.anguloUniversal(jugador), lessThan(40));
+  });
+
+  test('En el borde del cañón se puede volver a subir', () async {
+    final suelo = await CargarMapa.suelo('bahia_bigote');
+    final terreno = suelo!.mascara;
+    const labio = 665;
+    final physics = PhysicsSystem();
+    final jugador = PlayerState(
+      id: PlayerId.player2,
+      x: labio.toDouble(),
+      y: terreno.surfaceYAt(labio) - GameConfig.playerRadius,
+      hp: GameConfig.maxHp,
+      angleRad: 0.8,
+      facing: -1,
+    );
+    final inicio = jugador.x;
+
+    for (var i = 0; i < 40; i++) {
+      physics.walk(jugador, terreno, -1);
+      physics.applyGravity(jugador, terreno);
+    }
+
+    expect(jugador.x, lessThan(inicio - 30));
+    expect(
+      terreno.surfaceYAt(jugador.x.round()),
+      lessThan(terreno.surfaceYAt(labio)),
+    );
   });
 }

@@ -11,6 +11,8 @@ import '../config/game_config.dart';
 import '../core/models/player_state.dart';
 import '../core/models/turn_phase.dart';
 import '../core/session/game_session.dart';
+import '../core/session/snapshot_game_session.dart';
+import 'suavizado_vista.dart';
 
 /// Gato de un jugador. Solo lee [GameSession]; no mueve ni dispara.
 class PlayerComponent extends PositionComponent {
@@ -84,6 +86,7 @@ class PlayerComponent extends PositionComponent {
   double _arrowPhase = 0;
   double _hpVisto = -1;
   double _golpe = 0;
+  final SuavizadoVista _vista = SuavizadoVista();
 
   PlayerState get _player => session.state.playerById(playerId);
 
@@ -110,7 +113,21 @@ class PlayerComponent extends PositionComponent {
   void update(double dt) {
     super.update(dt);
     final player = _player;
-    position.setValues(player.x, player.y + GameConfig.playerRadius);
+    final metaX = player.x;
+    final metaY = player.y + GameConfig.playerRadius;
+    final vista = session;
+    if (vista is SnapshotGameSession) {
+      _vista.seguir(
+        metaX,
+        metaY,
+        dt,
+        propio: playerId == vista.localPlayerId,
+        alInstante: vista.pintaAlInstante(playerId),
+      );
+      position.setValues(_vista.x, _vista.y);
+    } else {
+      position.setValues(metaX, metaY);
+    }
     _arrowPhase += dt * 5;
     if (_hpVisto >= 0 && player.hp < _hpVisto) {
       _golpe = 0.4;

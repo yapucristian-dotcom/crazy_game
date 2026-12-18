@@ -48,7 +48,7 @@ void main() {
     expect(sesion.state.playerById(_rival).x, predicho);
   });
 
-  test('Al soltar el control vuelve a mandar el anfitrion', () {
+  test('Al soltar, un estado que aun no camino no me devuelve al borde', () {
     final sesion = _sesionInvitado();
     final inicial = GameConfig.player2StartX.toDouble();
     sesion.ingestSnapshot(_snapshotTurnoDelRival(inicial));
@@ -57,9 +57,29 @@ void main() {
     for (var i = 0; i < 20; i++) {
       sesion.apply(const Tick());
     }
+    final predicho = sesion.state.playerById(_rival).x;
     sesion.apply(const Move(playerId: _rival, direction: 0));
 
-    sesion.ingestSnapshot(_snapshotTurnoDelRival(inicial));
+    sesion.ingestSnapshot({
+      'tick': 12,
+      'phase': 'idleTurn',
+      'active': _rival.slot,
+      'players': [
+        {'id': _rival.slot, 'x': inicial, 'y': 100.0, 'walked': 0},
+      ],
+    });
+
+    expect(sesion.state.playerById(_rival).x, predicho);
+
+    // Medio segundo despues, si el anfitrion sigue sin caminar, su estado manda.
+    sesion.ingestSnapshot({
+      'tick': 40,
+      'phase': 'idleTurn',
+      'active': _rival.slot,
+      'players': [
+        {'id': _rival.slot, 'x': inicial, 'y': 100.0, 'walked': 0},
+      ],
+    });
 
     expect(sesion.state.playerById(_rival).x, inicial);
   });
@@ -98,6 +118,31 @@ void main() {
       sesion.apply(const Tick());
     }
     expect(sesion.state.projectile!.x, isNot(x0));
+  });
+
+  test('El disparo adelantado usa la gravedad y el dano del mobile', () {
+    final sesion = _sesionInvitado();
+    sesion.ingestSnapshot({
+      'tick': 10,
+      'phase': 'idleTurn',
+      'active': _rival.slot,
+      'players': [
+        {
+          'id': _rival.slot,
+          'x': 400.0,
+          'y': 100.0,
+          'mobile': 'cajapulta',
+          'shot': 1,
+        },
+      ],
+    });
+
+    sesion.apply(const Fire(playerId: _rival));
+
+    final bala = sesion.state.projectile!;
+    expect(bala.gravityScale, 1.45);
+    expect(bala.damage, 160);
+    expect(bala.radius, 40);
   });
 
   test('Un snapshot viejo no borra el disparo que ya estoy pintando', () {

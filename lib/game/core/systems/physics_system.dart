@@ -119,13 +119,15 @@ class PhysicsSystem {
 
     final standY = surface - GameConfig.playerRadius;
     final climb = player.y - standY;
-    if (climb > GameConfig.maxClimbPx) {
+    if (climb > GameConfig.maxStepPx) {
       return false;
     }
 
     player.walkedThisTurn += (nextX - player.x).abs();
     player.x = nextX;
-    if (climb > 0) {
+    // En la cuesta el cuerpo se queda apoyado. Un hueco más hondo que el
+    // paso se deja a la gravedad, para poder caer al cañón.
+    if (climb >= -GameConfig.maxStepPx) {
       player.y = standY;
     }
     return true;

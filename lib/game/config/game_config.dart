@@ -35,8 +35,12 @@ class GameConfig {
   static const double walkBudgetPerTurn = playerWidth * 3;
   static const double spawnMinSeparation = 96;
 
-  /// Subida máxima por tick (paredes más altas bloquean).
+  /// Ventana para buscar el suelo bajo los pies, sin saltar a un techo lejano.
   static const double maxClimbPx = 6;
+
+  /// Cuánto puede subir o bajar el cuerpo en un paso. La ladera del cañón
+  /// sube unos 16 px en un paso de 2; una pared o una isla siguen bloqueando.
+  static const double maxStepPx = 22;
 
   static const double minAngleDeg = 5;
   static const double maxAngleDeg = 175;

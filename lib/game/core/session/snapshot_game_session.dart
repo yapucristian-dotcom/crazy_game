@@ -43,6 +43,12 @@ class SnapshotGameSession implements GameSession {
   final List<void Function()> _listeners = [];
   int _heldMove = 0;
   int _heldAim = 0;
+
+  /// Pasos que ya di en este turno. Un snapshot que todavía no los trae no
+  /// puede devolverme al borde: llega con retraso y, si el anfitrión aún no
+  /// caminó, me teletransporta de vuelta.
+  double _pasosLocales = 0;
+  int _tickAlSoltarPaso = -1;
   bool _huecoEnCrateres = false;
   bool _prediciendoDisparo = false;
   bool _potenciaPredicha = false;
@@ -89,7 +95,13 @@ class SnapshotGameSession implements GameSession {
         if (playerId != localPlayerId) {
           break;
         }
+        final antes = _heldMove;
         _heldMove = direction == 0 ? 0 : (direction < 0 ? -1 : 1);
+        if (_heldMove == 0 && antes != 0) {
+          _tickAlSoltarPaso = _state.tick;
+          final yo = _state.tryPlayerById(localPlayerId);
+          _pasosLocales = yo?.walkedThisTurn ?? 0;
+        }
         onLocalInput?.call(event);
       case AdjustAngle(:final playerId, :final deltaDeg):
         if (playerId != localPlayerId) {
@@ -293,10 +305,33 @@ class SnapshotGameSession implements GameSession {
   bool get _esMiTurno =>
       _state.isInputAllowed && _state.activePlayerId == localPlayerId;
 
-  /// Mientras mantengo un control pulsado mando yo mi posicion. Al soltar, el
-  /// siguiente snapshot manda de nuevo y corrige cualquier desvio.
-  bool get _prediciendoPose =>
-      _esMiTurno && (_heldMove != 0 || _heldAim != 0);
+  /// El paso propio ya va a 60 Hz: pintarlo otra vez entre fotos lo atrasaría.
+  bool pintaAlInstante(PlayerId id) =>
+      id == localPlayerId && _esMiTurno && _heldMove != 0;
+
+  /// La bala propia se integra aquí hasta que el anfitrión confirma el tiro.
+  bool get previendoDisparoPropio => _prediciendoDisparo;
+
+  /// Mientras camino, o justo después de soltar, mando yo mi posición hasta
+  /// que el anfitrión refleje esos pasos. Si pasa medio segundo y sigue sin
+  /// caminar, su estado manda: el paso no era válido.
+  bool _deboConservarPose(Map<String, dynamic> mapa) {
+    if (!_esMiTurno) {
+      return false;
+    }
+    if (_heldMove != 0 || _heldAim != 0) {
+      return true;
+    }
+    if (_pasosLocales <= 0.5) {
+      return false;
+    }
+    final walked = (mapa['walked'] as num?)?.toDouble();
+    if (walked != null && walked + 0.5 >= _pasosLocales) {
+      _pasosLocales = 0;
+      return false;
+    }
+    return _state.tick - _tickAlSoltarPaso < 24;
+  }
 
   /// El anfitrion ya simuló este disparo: trae el proyectil, la explosion o
   /// el turno siguiente. Cualquier snapshot anterior se descarta.
@@ -322,19 +357,35 @@ class SnapshotGameSession implements GameSession {
     _heldMove = 0;
     _heldAim = 0;
     final player = _state.activePlayer;
+    final definicion = CatalogoMobiles.de(player.mobile).tiro(player.selectedShot);
+    final potencia = player.launchSpeed * (player.powerBoost ? 1.25 : 1);
     final launch = TrajectoryPreview.launchFrom(
       x: player.x,
       y: player.y,
       angleRad: player.angleRad,
-      power: player.launchSpeed,
+      power: potencia,
     );
+    final rayo = definicion.rayo;
+    final dir = player.facing < 0 ? -1.0 : 1.0;
     _state.projectile = ProjectileState(
       x: launch.x,
       y: launch.y,
-      vx: launch.vx,
-      vy: launch.vy,
+      vx: rayo ? dir * player.launchSpeed : launch.vx,
+      vy: rayo ? 0 : launch.vy,
       owner: player.id,
+      windFactor: player.windBlock ? 0 : definicion.factorViento,
+      gravityScale: definicion.gravedad,
+      bouncesLeft: definicion.rebotes,
+      pierceLeft: definicion.perfora,
+      beam: rayo,
+      immobilize: definicion.inmoviliza,
+      damage: definicion.dano,
+      radius: definicion.radio,
+      splitAt: definicion.seAbreEnTick,
+      splitInto: definicion.proyectiles > 1 ? definicion.proyectiles : 0,
+      shot: player.selectedShot,
     );
+    _state.rafaga.clear();
     _state.phase = TurnPhase.projectileFlight;
     _prediciendoDisparo = true;
     _tickAlDisparar = _state.tick;
@@ -383,6 +434,9 @@ class SnapshotGameSession implements GameSession {
       dirty = true;
     }
     _physics.applyTick(_state, moveDirection: _heldMove);
+    if (_esMiTurno && _heldMove != 0) {
+      _pasosLocales = _state.playerById(localPlayerId).walkedThisTurn;
+    }
     if (dirty) {
       _notify();
     }
@@ -451,7 +505,7 @@ class SnapshotGameSession implements GameSession {
         if (existing != null) {
           existing.applyJson(
             mapa,
-            conservarPose: id == localPlayerId && _prediciendoPose,
+            conservarPose: id == localPlayerId && _deboConservarPose(mapa),
             conservarPotencia: id == localPlayerId && _potenciaPredicha,
           );
         } else {
@@ -544,6 +598,8 @@ class SnapshotGameSession implements GameSession {
     _tickAlDisparar = -1;
     _heldMove = 0;
     _heldAim = 0;
+    _pasosLocales = 0;
+    _tickAlSoltarPaso = -1;
   }
 
   /// El anfitrion solo manda la cola de crateres, con el indice del primero.
