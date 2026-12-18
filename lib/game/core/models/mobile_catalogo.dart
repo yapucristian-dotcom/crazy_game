@@ -15,6 +15,7 @@ class TiroDef {
     this.seAbreEnTick = 0,
     this.inmoviliza = false,
     this.rayo = false,
+    this.rayos = 0,
   });
 
   final String nombre;
@@ -28,6 +29,9 @@ class TiroDef {
   final int seAbreEnTick;
   final bool inmoviliza;
   final bool rayo;
+
+  /// Rayos verticales del Michi-Sat al caer el marcador. 0 = explosión normal.
+  final int rayos;
 }
 
 class RangoAngulo {
@@ -73,6 +77,7 @@ class CatalogoMobiles {
     'pezcohete',
     'cajapulta',
     'michilaser',
+    'gatelite',
   ];
 
   static const ovillotanque = MobileDef(
@@ -161,7 +166,21 @@ class CatalogoMobiles {
     ],
   );
 
-  static const todos = [ovillotanque, pezcohete, cajapulta, michilaser];
+  static const gatelite = MobileDef(
+    id: 'gatelite',
+    nombre: 'Gatélite',
+    piloto: 'Órbita',
+    descripcion: 'Platillo con satélite. El cascabel marca el punto y el Michi-Sat deja caer rayos.',
+    angulo: RangoAngulo(20, 75),
+    stats: [4, 2, 4, 4],
+    tiros: [
+      TiroDef(nombre: 'Cascabel Guía', dano: 150, radio: 34, rayos: 1),
+      TiroDef(nombre: 'Doble Miaucascabel', dano: 60, radio: 26, rayos: 3),
+      TiroDef(nombre: 'Cascabel Real', dano: 420, radio: 46, rayos: 5),
+    ],
+  );
+
+  static const todos = [ovillotanque, pezcohete, cajapulta, michilaser, gatelite];
 
   static const items = [
     'Disparo doble',

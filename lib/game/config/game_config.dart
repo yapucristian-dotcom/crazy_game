@@ -65,6 +65,9 @@ class GameConfig {
 
   static const double explosionRadius = 32;
   static const double explosionDuration = 0.4;
+
+  /// Aviso, caída, impacto y restos del Michi-Sat.
+  static const double rayoSatDuracion = 0.78;
   static const double aftermathDuration = 0.3;
   static const double maxExplosionDamage = 50;
 

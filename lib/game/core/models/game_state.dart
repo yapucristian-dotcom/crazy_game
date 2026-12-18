@@ -244,6 +244,7 @@ class GameState {
                 'y': GameConfig.netRound(explosion!.y),
                 'age': GameConfig.netRound(explosion!.age, places: 2),
                 'r': GameConfig.netRound(explosion!.radius),
+                'rays': explosion!.rayos,
               },
       };
 }

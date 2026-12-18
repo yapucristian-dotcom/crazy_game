@@ -84,6 +84,57 @@ void main() {
     expect(sesion.state.playerById(_rival).x, inicial);
   });
 
+  test('Una foto de la ronda anterior no pisa la ronda nueva', () {
+    final sesion = _sesionInvitado();
+    sesion.ingestSnapshot({
+      'tick': 4000,
+      'phase': 'gameOver',
+      'active': 0,
+      'carveBase': 0,
+      'carveTotal': 2,
+      'carves': [
+        {'x': 10, 'y': 10, 'r': 8},
+        {'x': 20, 'y': 20, 'r': 8},
+      ],
+      'players': [
+        {'id': 0, 'x': 100.0, 'y': 100.0},
+        {'id': _rival.slot, 'x': 200.0, 'y': 100.0},
+      ],
+    });
+    sesion.ingestSnapshot({
+      'tick': 8,
+      'phase': 'idleTurn',
+      'active': _rival.slot,
+      'carveBase': 0,
+      'carveTotal': 0,
+      'carves': [],
+      'players': [
+        {'id': _rival.slot, 'x': 640.0, 'y': 120.0},
+      ],
+    });
+
+    expect(sesion.state.tick, 8);
+    expect(sesion.state.playerById(_rival).x, 640);
+
+    sesion.ingestSnapshot({
+      'tick': 4200,
+      'phase': 'gameOver',
+      'active': 0,
+      'carveBase': 0,
+      'carveTotal': 2,
+      'carves': [
+        {'x': 10, 'y': 10, 'r': 8},
+        {'x': 20, 'y': 20, 'r': 8},
+      ],
+      'players': [
+        {'id': _rival.slot, 'x': 10.0, 'y': 10.0},
+      ],
+    });
+
+    expect(sesion.state.tick, 8);
+    expect(sesion.state.playerById(_rival).x, 640);
+  });
+
   test('La posicion de los demas siempre la manda el anfitrion', () {
     final sesion = _sesionInvitado();
     sesion.ingestSnapshot(_snapshotTurnoDelRival(GameConfig.player2StartX.toDouble()));

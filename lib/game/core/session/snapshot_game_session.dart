@@ -55,6 +55,10 @@ class SnapshotGameSession implements GameSession {
   int _ultimoTick = -1;
   int _tickAlDisparar = -1;
 
+  /// Tick de una ronda ya cerrada. Sus fotos llegan tarde y, si se pintan
+  /// encima de la siguiente, el invitado reconstruye el mapa una y otra vez.
+  int? _tickRondaVieja;
+
   /// Cierto cuando nos perdimos crateres y el terreno que pintamos ya no es el
   /// del anfitrion. Quien nos use debe pedir el estado completo.
   bool get necesitaEstadoCompleto => _huecoEnCrateres;
@@ -234,6 +238,9 @@ class SnapshotGameSession implements GameSession {
     }
     final tick = _readInt(json['tick']);
     final carveTotal = _readInt(json['carveTotal']);
+    if (_esFotoDeRondaAnterior(tick)) {
+      return;
+    }
     // Una ronda nueva arranca el reloj cerca de cero y sin cráteres. Un estado
     // de HTTP que llega tarde tiene el reloj atrás, pero sigue en la misma
     // partida: si lo tomáramos por ronda nueva, el mapa volvería a la isla
@@ -243,6 +250,7 @@ class SnapshotGameSession implements GameSession {
         tick < _ultimoTick &&
         carveTotal != null &&
         carveTotal < _state.carves.length) {
+      _tickRondaVieja = _ultimoTick;
       _reiniciarVista();
     }
     // Un estado sin fase es el borrador del servidor (semilla y asientos),
@@ -300,6 +308,20 @@ class SnapshotGameSession implements GameSession {
     }
     _applySnapshot(json);
     _notify();
+  }
+
+  /// Una foto con el reloj de la ronda cerrada no puede pisar la que acaba
+  /// de empezar. Cuando la nueva ya se acercó a ese reloj, el tope se olvida.
+  bool _esFotoDeRondaAnterior(int? tick) {
+    final viejo = _tickRondaVieja;
+    if (viejo == null || tick == null) {
+      return false;
+    }
+    if (_ultimoTick > viejo - GameConfig.ticksPerSecond * 5) {
+      _tickRondaVieja = null;
+      return false;
+    }
+    return tick >= viejo;
   }
 
   bool get _esMiTurno =>
@@ -384,6 +406,7 @@ class SnapshotGameSession implements GameSession {
       splitAt: definicion.seAbreEnTick,
       splitInto: definicion.proyectiles > 1 ? definicion.proyectiles : 0,
       shot: player.selectedShot,
+      rayos: definicion.rayos,
     );
     _state.rafaga.clear();
     _state.phase = TurnPhase.projectileFlight;
@@ -580,6 +603,7 @@ class SnapshotGameSession implements GameSession {
         x: _readDouble(mapa['x']) ?? 0,
         y: _readDouble(mapa['y']) ?? 0,
         radius: _readDouble(mapa['r']) ?? GameConfig.explosionRadius,
+        rayos: _readInt(mapa['rays']) ?? 0,
       )..age = _readDouble(mapa['age']) ?? 0;
     } else {
       _state.explosion = null;
@@ -653,6 +677,8 @@ class SnapshotGameSession implements GameSession {
                   : 180 - GameConfig.defaultAimAngleDeg,
             ),
             facing: seat.team == 0 ? 1 : -1,
+            mobile: seat.mobile,
+            coraza: seat.coraza,
           ),
       ],
       terrain: terrain,

@@ -16,6 +16,7 @@ class TurnSystem {
     required double x,
     required double y,
     double? radius,
+    int rayos = 0,
   }) {
     state.projectile = null;
     state.rafaga.clear();
@@ -24,6 +25,7 @@ class TurnSystem {
       x: x,
       y: y,
       radius: radius ?? GameConfig.explosionRadius,
+      rayos: rayos,
     );
   }
 

@@ -61,7 +61,7 @@ class LocalGameSession implements GameSession {
   /// Último impacto de la ráfaga. La explosión espera a que no quede ningún
   /// fragmento: si se abre al caer el primero, los demás desaparecen y, si
   /// todos salen juntos del mapa, el turno se quedaba en vuelo para siempre.
-  ({double x, double y, double radius})? _estallido;
+  ({double x, double y, double radius, int rayos})? _estallido;
 
   @override
   GameState get state => _state;
@@ -309,6 +309,7 @@ class LocalGameSession implements GameSession {
       splitAt: definicion.seAbreEnTick,
       splitInto: definicion.proyectiles > 1 ? definicion.proyectiles : 0,
       shot: player.selectedShot,
+      rayos: definicion.rayos,
     );
   }
 
@@ -479,12 +480,55 @@ class LocalGameSession implements GameSession {
   }
 
   void _detonate(ProjectileState projectile, double x, double y) {
+    if (projectile.rayos > 0) {
+      _detonarRayos(projectile, x, y);
+      return;
+    }
     final radio = projectile.radius > 0
         ? projectile.radius
         : GameConfig.explosionRadius;
     final dano = projectile.damage > 0
         ? projectile.damage
         : GameConfig.maxExplosionDamage;
+    _abrirYHerir(projectile, x, y, radio, dano);
+    _estallido = (x: x, y: y, radius: radio, rayos: 0);
+  }
+
+  /// El cascabel solo marca. El daño y el cráter los dejan los rayos.
+  void _detonarRayos(ProjectileState projectile, double x, double y) {
+    final n = projectile.rayos;
+    final paso = 18.0;
+    final centro = (n - 1) / 2;
+    double marcaX = x;
+    double marcaY = y;
+    for (var i = 0; i < n; i++) {
+      final dx = (i - centro) * paso;
+      final columna = (x + dx).clamp(0, _state.terrain.width - 1).toDouble();
+      final suelo = _state.terrain.surfaceYNear(
+        columna.round(),
+        y,
+        maxClimb: 48,
+      );
+      final impactoY = suelo >= _state.terrain.height ? y : suelo.toDouble();
+      final esCentro = dx.abs() < 0.1;
+      final dano = n == 5 && !esCentro ? 55.0 : projectile.damage;
+      final radio = n == 5 && !esCentro ? 22.0 : projectile.radius;
+      _abrirYHerir(projectile, columna, impactoY, radio, dano);
+      if (esCentro) {
+        marcaX = columna;
+        marcaY = impactoY;
+      }
+    }
+    _estallido = (x: marcaX, y: marcaY, radius: 28, rayos: n);
+  }
+
+  void _abrirYHerir(
+    ProjectileState projectile,
+    double x,
+    double y,
+    double radio,
+    double dano,
+  ) {
     _terrain.abrir(_state.terrain, x, y, radio);
     _state.carves.add(TerrainCarve(x: x, y: y, r: radio));
     _state.terrainVersion++;
@@ -497,7 +541,6 @@ class LocalGameSession implements GameSession {
       attacker: projectile.owner,
       immobilize: projectile.immobilize,
     );
-    _estallido = (x: x, y: y, radius: radio);
   }
 
   /// Sin balas en el aire: explota si alguna tocó, o pasa el turno si todas fallaron.
@@ -513,6 +556,7 @@ class LocalGameSession implements GameSession {
         x: boom.x,
         y: boom.y,
         radius: boom.radius,
+        rayos: boom.rayos,
       );
       return;
     }
@@ -667,6 +711,7 @@ class LocalGameSession implements GameSession {
           ),
           facing: facing,
           mobile: seat.mobile,
+          coraza: seat.coraza,
         ),
       );
     }

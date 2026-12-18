@@ -29,12 +29,14 @@ class MatchSeat {
     required this.team,
     this.name,
     this.mobile = 'ovillotanque',
+    this.coraza = false,
   });
 
   final PlayerId id;
   final int team;
   final String? name;
   final String mobile;
+  final bool coraza;
 }
 
 /// Estado mutable de un personaje. Lo mutan los sistemas, no los componentes.
@@ -55,6 +57,7 @@ class PlayerState {
     this.speechText,
     this.speechUntilTick = 0,
     this.mobile = 'ovillotanque',
+    this.coraza = false,
     this.selectedShot = 1,
     this.lastPower,
     List<int>? items,
@@ -105,8 +108,11 @@ class PlayerState {
   String? speechText;
   int speechUntilTick;
 
-  /// Id del catálogo: ovillotanque, pezcohete, cajapulta o michilaser.
+  /// Id del catálogo: ovillotanque, pezcohete, cajapulta, michilaser o gatelite.
   String mobile;
+
+  /// Casco y peto de la Coraza Michiplata. Solo cambia el dibujo.
+  bool coraza;
   int selectedShot;
   double? lastPower;
   final List<int> items;
@@ -171,6 +177,7 @@ class PlayerState {
         'speech': speechText,
         'speechUntil': speechUntilTick,
         'mobile': mobile,
+        'coraza': coraza,
         'shot': selectedShot,
         'lastPower': lastPower,
         'items': items,
@@ -229,6 +236,9 @@ class PlayerState {
     final mobileJson = json['mobile'];
     if (mobileJson is String && mobileJson.isNotEmpty) {
       mobile = mobileJson;
+    }
+    if (json.containsKey('coraza')) {
+      coraza = json['coraza'] == true;
     }
     final shot = json['shot'];
     if (shot is num) {

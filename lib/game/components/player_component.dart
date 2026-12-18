@@ -90,16 +90,50 @@ class PlayerComponent extends PositionComponent {
 
   PlayerState get _player => session.state.playerById(playerId);
 
-  ui.Image? _hoja(String mobile) {
+  ui.Image? _imagen(String ruta) {
     final juego = findGame();
-    if (juego == null) {
-      return null;
-    }
-    final ruta = GameAssets.mobile(mobile);
-    if (!juego.images.containsKey(ruta)) {
+    if (juego == null || !juego.images.containsKey(ruta)) {
       return null;
     }
     return juego.images.fromCache(ruta);
+  }
+
+  ui.Image? _hoja(PlayerState player) {
+    if (player.coraza) {
+      final conCasco = _imagen(GameAssets.mobileCoraza(player.mobile));
+      if (conCasco != null) {
+        return conCasco;
+      }
+    }
+    return _imagen(GameAssets.mobile(player.mobile));
+  }
+
+  /// Michi-Sat, encima del platillo. La hoja del mobile no lo trae.
+  void _pintarSatelite(Canvas canvas, PlayerState player) {
+    if (player.mobile != 'gatelite') {
+      return;
+    }
+    final hoja = _imagen(GameAssets.satelite);
+    if (hoja == null) {
+      return;
+    }
+    final frame = !player.isAlive
+        ? 4
+        : player.id == session.state.activePlayerId &&
+                session.state.phase == TurnPhase.projectileFlight
+            ? ((session.state.tick ~/ 8) % 2 == 0 ? 2 : 3)
+            : (session.state.tick ~/ 20) % 2;
+    final escala = size.x / 64;
+    final ancho = GameAssets.sateliteFrameAncho * escala;
+    final alto = GameAssets.sateliteFrameAlto * escala;
+    final izquierda = (size.x - ancho) / 2;
+    final arriba = -alto * 0.85;
+    canvas.drawImageRect(
+      hoja,
+      Rect.fromLTWH(frame * GameAssets.sateliteFrameAncho, 0, GameAssets.sateliteFrameAncho, GameAssets.sateliteFrameAlto),
+      Rect.fromLTWH(izquierda, arriba, ancho, alto),
+      Paint()..filterQuality = FilterQuality.none,
+    );
   }
 
   @override
@@ -157,7 +191,7 @@ class PlayerComponent extends PositionComponent {
     canvas.translate(centro.dx, centro.dy);
     canvas.rotate(player.pendiente);
     canvas.translate(-centro.dx, -centro.dy);
-    final hoja = _hoja(player.mobile);
+    final hoja = _hoja(player);
     if (hoja != null) {
       final frame = !player.isAlive
           ? 5
@@ -178,6 +212,7 @@ class PlayerComponent extends PositionComponent {
         Rect.fromLTWH(0, 0, size.x, size.y),
         Paint()..filterQuality = FilterQuality.none,
       );
+      _pintarSatelite(canvas, player);
       canvas.restore();
     } else {
       canvas.save();

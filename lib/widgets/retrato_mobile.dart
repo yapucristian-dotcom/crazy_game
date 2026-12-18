@@ -4,10 +4,11 @@ import '../game/assets/game_assets.dart';
 
 /// Primer cuadro del mobile, el de reposo. La hoja trae seis cuadros de 64.
 class RetratoMobile extends StatelessWidget {
-  const RetratoMobile({super.key, required this.id, this.lado = 112});
+  const RetratoMobile({super.key, required this.id, this.lado = 112, this.coraza = false});
 
   final String id;
   final double lado;
+  final bool coraza;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +31,7 @@ class RetratoMobile extends StatelessWidget {
               minHeight: lado,
               maxHeight: lado,
               child: Image.asset(
-                'packages/crazy_game/${GameAssets.mobile(id)}',
+                'packages/crazy_game/${coraza ? GameAssets.mobileCoraza(id) : GameAssets.mobile(id)}',
                 width: lado * 6,
                 height: lado,
                 fit: BoxFit.fill,

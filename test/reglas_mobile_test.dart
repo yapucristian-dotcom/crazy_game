@@ -108,6 +108,28 @@ void main() {
     expect(session.state.player1.hp, 80);
   });
 
+  test('el cascabel del Gatélite abre un cráter por rayo', () {
+    final session = LocalGameSession(
+      openingPlayer: PlayerId.player1,
+      seats: const [
+        MatchSeat(id: PlayerId.player1, team: 0, mobile: 'gatelite'),
+        MatchSeat(id: PlayerId.player2, team: 1),
+      ],
+    );
+    expect(CatalogoMobiles.gatelite.tiro(1).rayos, 1);
+    expect(CatalogoMobiles.gatelite.tiro(2).rayos, 3);
+    expect(CatalogoMobiles.gatelite.tiro(3).dano, 420);
+    session.apply(const SelectShot(playerId: PlayerId.player1, shot: 2));
+    session.apply(const Fire(playerId: PlayerId.player1));
+    expect(session.state.projectile!.rayos, 3);
+    for (var i = 0; i < 900 && session.state.phase == TurnPhase.projectileFlight; i++) {
+      session.apply(const Tick());
+    }
+    expect(session.state.phase, isNot(TurnPhase.projectileFlight));
+    expect(session.state.carves.length, greaterThanOrEqualTo(3));
+    expect(session.state.explosion?.rayos ?? 0, 3);
+  });
+
   test('con SS libre el tiro 3 se elige desde el primer turno', () {
     final session = LocalGameSession(
       openingPlayer: PlayerId.player1,

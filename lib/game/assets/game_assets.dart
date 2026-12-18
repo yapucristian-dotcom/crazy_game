@@ -15,13 +15,23 @@ class GameAssets {
   static const String mapas = 'assets/crazycat/maps/';
 
   static String mobile(String id) => '${sprites}mobile_$id.png';
+  static String mobileCoraza(String id) => '${sprites}mobile_${id}_coraza.png';
   static String proyectil(String id) => '${sprites}proj_$id.png';
+  static const String satelite = '${sprites}satelite_michisat.png';
+  static const String rayosGatelite = '${sprites}rayos_gatelite.png';
   static const String explosionHoja = '${sprites}explosion.png';
   static const String craterMascara = '${sprites}crater_mask_48.png';
   static const String craterBorde = '${sprites}crater_rim_48.png';
   static const String trozos = '${sprites}terrain_chunks.png';
   static const String items = '${sprites}items.png';
   static String capa(String mapa, String capa) => '$mapas${mapa}_$capa.png';
+
+  static const double sateliteFrameAncho = 40;
+  static const double sateliteFrameAlto = 32;
+  static const double rayoCeldaAncho = 64;
+  static const double rayoCeldaAlto = 128;
+  static const double rayoImpactoX = 32;
+  static const double rayoImpactoY = 124;
 
   static const double proyectilFrame = 24;
   static const int proyectilFrames = 3;

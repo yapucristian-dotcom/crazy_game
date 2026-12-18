@@ -20,6 +20,8 @@ class _ElegirPartidaLocalState extends State<ElegirPartidaLocal> {
   String _mapa = NombresMapa.crazy;
   String _naranja = 'ovillotanque';
   String _azul = 'pezcohete';
+  bool _corazaNaranja = false;
+  bool _corazaAzul = false;
 
   @override
   Widget build(BuildContext context) {
@@ -53,9 +55,21 @@ class _ElegirPartidaLocalState extends State<ElegirPartidaLocal> {
           const SizedBox(height: 12),
           VistaPreviaMapa(mapa: _mapa),
           const SizedBox(height: 16),
-          _fila('Naranja', _naranja, (id) => setState(() => _naranja = id)),
+          _fila(
+            'Naranja',
+            _naranja,
+            (id) => setState(() => _naranja = id),
+            coraza: _corazaNaranja,
+            alCoraza: (valor) => setState(() => _corazaNaranja = valor),
+          ),
           const SizedBox(height: 12),
-          _fila('Azul', _azul, (id) => setState(() => _azul = id)),
+          _fila(
+            'Azul',
+            _azul,
+            (id) => setState(() => _azul = id),
+            coraza: _corazaAzul,
+            alCoraza: (valor) => setState(() => _corazaAzul = valor),
+          ),
           const SizedBox(height: 24),
           ElevatedButton(
             onPressed: _empezar,
@@ -66,7 +80,13 @@ class _ElegirPartidaLocalState extends State<ElegirPartidaLocal> {
     );
   }
 
-  Widget _fila(String equipo, String actual, ValueChanged<String> alElegir) {
+  Widget _fila(
+    String equipo,
+    String actual,
+    ValueChanged<String> alElegir, {
+    required bool coraza,
+    required ValueChanged<bool> alCoraza,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -82,6 +102,11 @@ class _ElegirPartidaLocalState extends State<ElegirPartidaLocal> {
                 selected: mobile.id == actual,
                 onSelected: (_) => alElegir(mobile.id),
               ),
+            ChoiceChip(
+              label: const Text('Coraza'),
+              selected: coraza,
+              onSelected: alCoraza,
+            ),
           ],
         ),
       ],
@@ -92,8 +117,8 @@ class _ElegirPartidaLocalState extends State<ElegirPartidaLocal> {
     final session = LocalGameSession(
       mapa: _mapa,
       seats: [
-        MatchSeat(id: PlayerId.player1, team: 0, name: 'Naranja', mobile: _naranja),
-        MatchSeat(id: PlayerId.player2, team: 1, name: 'Azul', mobile: _azul),
+        MatchSeat(id: PlayerId.player1, team: 0, name: 'Naranja', mobile: _naranja, coraza: _corazaNaranja),
+        MatchSeat(id: PlayerId.player2, team: 1, name: 'Azul', mobile: _azul, coraza: _corazaAzul),
       ],
     );
     Navigator.of(context).push(

@@ -17,6 +17,7 @@ import 'components/explosion_component.dart';
 import 'components/medidor_angulo.dart';
 import 'components/player_component.dart';
 import 'components/projectile_component.dart';
+import 'components/rayos_component.dart';
 import 'components/scenery_component.dart';
 import 'components/shot_camera.dart';
 import 'components/sky_component.dart';
@@ -82,8 +83,11 @@ class CrazyGame extends FlameGame {
       GameAssets.explosion,
       for (final id in CatalogoMobiles.ids) ...[
         GameAssets.mobile(id),
+        GameAssets.mobileCoraza(id),
         GameAssets.proyectil(id),
       ],
+      GameAssets.satelite,
+      GameAssets.rayosGatelite,
       GameAssets.explosionHoja,
       GameAssets.items,
       GameAssets.trozos,
@@ -147,6 +151,7 @@ class CrazyGame extends FlameGame {
             ],
         },
       ),
+      RayosComponent(session: session),
       ExplosionComponent(
         session: session,
         frames: [

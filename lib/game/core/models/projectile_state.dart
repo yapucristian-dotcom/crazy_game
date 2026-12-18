@@ -20,6 +20,7 @@ class ProjectileState {
     this.splitInto = 0,
     this.age = 0,
     this.shot = 1,
+    this.rayos = 0,
   });
 
   double x;
@@ -39,6 +40,7 @@ class ProjectileState {
   int splitInto;
   int age;
   int shot;
+  int rayos;
 
   Map<String, dynamic> toJson() => {
         'x': x,
@@ -58,6 +60,7 @@ class ProjectileState {
         'splitAt': splitAt,
         'split': splitInto,
         'age': age,
+        'rays': rayos,
       };
 
   factory ProjectileState.fromJson(Map<String, dynamic> json) {
@@ -79,6 +82,7 @@ class ProjectileState {
       splitInto: (json['split'] as num?)?.toInt() ?? 0,
       age: (json['age'] as num?)?.toInt() ?? 0,
       shot: (json['shot'] as num?)?.toInt() ?? 1,
+      rayos: (json['rays'] as num?)?.toInt() ?? 0,
     );
   }
 }

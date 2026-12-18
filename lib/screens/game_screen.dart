@@ -73,6 +73,7 @@ class _GameScreenState extends State<GameScreen> {
   late final SfxController _sfx;
   late final BgmController _bgm;
   bool _finAvisado = false;
+  int? _firmaHud;
   bool _pedirPunto = false;
   bool _arrastro = false;
   Offset? _origenToque;
@@ -133,13 +134,47 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _onSessionChanged() {
-    if (mounted) {
+    final firma = _firmaDelHud();
+    if (mounted && firma != _firmaHud) {
+      _firmaHud = firma;
       setState(() {});
     }
     if (!_finAvisado && _session.state.phase == TurnPhase.gameOver) {
       _finAvisado = true;
       widget.onMatchEnded?.call();
     }
+  }
+
+  /// El mundo Flame se entera solo. Reconstruir botones y marcador en cada
+  /// foto (20 veces por segundo, y 60 mientras vuela la bala) es lo que iba
+  /// frenando al invitado según avanzaba la partida.
+  int _firmaDelHud() {
+    final state = _session.state;
+    final yo = state.tryPlayerById(_actor);
+    final chat = state.visibleChat;
+    var firma = Object.hash(
+      state.phase,
+      state.activePlayerId,
+      state.turnSecondsLeft,
+      state.wind,
+      state.winner,
+      state.winningTeam,
+      chat.length,
+      chat.isEmpty ? '' : chat.last.text,
+      yo?.hp.round(),
+      yo?.walkedThisTurn.round(),
+      yo == null ? 0 : (yo.angleRad * 100).round(),
+      yo?.facing,
+      yo?.firePower,
+      yo?.selectedShot,
+      yo == null ? 0 : ((yo.firePowerFraction ?? -1) * 100).round(),
+      yo?.mobile,
+      Object.hashAll(yo?.items ?? const <int>[]),
+    );
+    for (final player in state.players) {
+      firma = Object.hash(firma, player.id, player.hp.round(), player.isAlive, player.tag);
+    }
+    return firma;
   }
 
   Future<void> _volver() async {
