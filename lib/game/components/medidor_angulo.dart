@@ -10,6 +10,12 @@ class MedidorAngulo extends PositionComponent {
   MedidorAngulo({required this.session})
       : super(anchor: Anchor.bottomCenter, priority: 6);
 
+  /// El ancla queda un poco encima del gato; la placa sube otros 16 px.
+  static const double altoAncla = 18;
+  static const double altoPlaca = 16;
+
+  static double techo(double playerY) => playerY - altoAncla - altoPlaca;
+
   final GameSession session;
 
   @override
@@ -20,7 +26,7 @@ class MedidorAngulo extends PositionComponent {
       return;
     }
     final jugador = state.activePlayer;
-    position.setValues(jugador.x, jugador.y - 18);
+    position.setValues(jugador.x, jugador.y - altoAncla);
   }
 
   @override

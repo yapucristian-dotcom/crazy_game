@@ -29,4 +29,15 @@ void main() {
     expect(juego.relojFondoActivo, isFalse);
     expect(sesion.state.tick, 0);
   });
+
+  test('Al salir de la partida el reloj de fondo se apaga', () {
+    final sesion = LocalGameSession(openingPlayer: PlayerId.player1);
+    final juego = CrazyGame(session: sesion, seguirEnFondo: true);
+
+    juego.lifecycleStateChange(AppLifecycleState.paused);
+    expect(juego.relojFondoActivo, isTrue);
+
+    juego.detener();
+    expect(juego.relojFondoActivo, isFalse);
+  });
 }

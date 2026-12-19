@@ -188,10 +188,10 @@ class GameState {
   }
 
   /// Crateres que se mandan en cada snapshot. Solo hace falta la cola: quien
-  /// recibe ya tiene los anteriores aplicados en su terreno. Con este margen
-  /// un cliente tendria que perderse doce explosiones seguidas para quedarse
-  /// atras, y aun asi se recupera pidiendo el estado completo.
-  static const int carvesPorSnapshot = 12;
+  /// recibe ya tiene los anteriores aplicados en su terreno. El Gatélite abre
+  /// hasta cinco hoyos de un tiro: con una cola corta el invitado se atrasa,
+  /// pide el mapa entero cada 80 ms y la tercera partida se pone lenta.
+  static const int carvesPorSnapshot = 48;
 
   /// Snapshot completo, con todo el historial de crateres. Solo para quien
   /// llega nuevo a la partida y tiene el terreno intacto.

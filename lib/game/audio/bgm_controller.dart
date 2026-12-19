@@ -22,6 +22,7 @@ class BgmController {
   static bool _warm = false;
   static Future<void>? _warming;
   static AudioPlayer? _reproductor;
+  static Future<void>? _soltando;
   static bool _observando = false;
   static final _ciclo = _CicloVidaBgm();
 
@@ -134,7 +135,15 @@ class BgmController {
     } catch (_) {}
   }
 
-  static Future<void> _soltar() async {
+  static Future<void> _soltar() {
+    // Varias salidas seguidas no pueden apilar stops nativos: cada uno
+    // espera su plazo y, tras tres partidas, el teléfono entero se arrastra.
+    return _soltando ??= _soltarDeVerdad().whenComplete(() {
+      _soltando = null;
+    });
+  }
+
+  static Future<void> _soltarDeVerdad() async {
     // Por si una partida anterior dejó el player de Flame en bucle.
     try {
       FlameAudio.bgm.isPlaying = false;

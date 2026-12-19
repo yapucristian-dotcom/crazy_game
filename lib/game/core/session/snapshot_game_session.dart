@@ -242,15 +242,12 @@ class SnapshotGameSession implements GameSession {
     if (_esFotoDeRondaAnterior(tick)) {
       return;
     }
-    // Una ronda nueva arranca el reloj cerca de cero y sin cráteres. Un estado
-    // de HTTP que llega tarde tiene el reloj atrás, pero sigue en la misma
-    // partida: si lo tomáramos por ronda nueva, el mapa volvería a la isla
-    // de respaldo y el jugador se quedaría sin suelo para caminar.
-    if (tick != null &&
-        tick <= GameConfig.ticksPerSecond * 2 &&
-        tick < _ultimoTick &&
-        carveTotal != null &&
-        carveTotal < _state.carves.length) {
+    // Una ronda nueva arranca el reloj cerca de cero y sin cráteres, y solo
+    // después del final. Un HTTP del arranque que llega tarde, a mitad de
+    // partida, tiene el mismo aspecto: si lo tomáramos por ronda nueva, el
+    // mapa de 1800×900 se volvería a montar en cada sondeo y el teléfono
+    // se quedaría lento incluso al salir de la sala.
+    if (_pareceRondaNueva(tick, carveTotal)) {
       _tickRondaVieja = _ultimoTick;
       _reiniciarVista();
     }
@@ -311,6 +308,17 @@ class SnapshotGameSession implements GameSession {
     }
     _applySnapshot(json);
     _notify();
+  }
+
+  /// Solo el final de la ronda anterior puede anunciar la siguiente. A mitad
+  /// de partida un reloj bajo es un paquete atrasado, no un mapa nuevo.
+  bool _pareceRondaNueva(int? tick, int? carveTotal) {
+    return tick != null &&
+        carveTotal != null &&
+        _state.phase == TurnPhase.gameOver &&
+        tick <= GameConfig.ticksPerSecond * 2 &&
+        tick < _ultimoTick &&
+        carveTotal < _state.carves.length;
   }
 
   /// Una foto con el reloj de la ronda cerrada no puede pisar la que acaba

@@ -151,6 +151,14 @@ class TerrainMask {
   final int height;
   final Uint8List cells;
 
+  /// Copia independiente. El suelo cacheado no puede compartir celdas con
+  /// la partida: cada cráter las perfora.
+  TerrainMask copia() {
+    final otra = TerrainMask(width: width, height: height);
+    otra.cells.setAll(0, cells);
+    return otra;
+  }
+
   int _index(int x, int y) => y * width + x;
 
   bool inBounds(int x, int y) =>

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flame_audio/flame_audio.dart';
 
 import '../assets/game_assets.dart';
@@ -73,7 +75,15 @@ class SfxController {
       return;
     }
     try {
-      FlameAudio.play(file).ignore();
+      unawaited(() async {
+        final player = await FlameAudio.play(file);
+        try {
+          await player.onPlayerComplete.first.timeout(
+            const Duration(seconds: 3),
+          );
+        } catch (_) {}
+        await player.dispose();
+      }());
     } catch (_) {
       // El rebote, el SS, el ítem y el viento pueden no tener archivo todavía.
     }

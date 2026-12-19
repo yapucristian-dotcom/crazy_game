@@ -114,7 +114,9 @@ void main() {
 
   test('Un snapshot de partida nueva descarta el reloj de la ronda anterior', () {
     final invitado = _sesionInvitado();
-    final vieja = _estadoAnfitrion(40)..tick = 8000;
+    final vieja = _estadoAnfitrion(40)
+      ..tick = 8000
+      ..phase = TurnPhase.gameOver;
     invitado.ingestSnapshot(vieja.toSnapshot());
     expect(invitado.state.tick, 8000);
     expect(invitado.state.carves.length, 40);
@@ -256,6 +258,27 @@ void main() {
     expect(invitado.state.tick, 4000);
     expect(invitado.state.terrain.width, 1800);
     expect(invitado.state.carves.length, 3);
+    expect(invitado.sueloPendiente, isFalse);
+  });
+
+  test('Un HTTP del arranque no remonta el mapa a mitad de partida', () {
+    final invitado = _sesionInvitado();
+    final actual = _estadoAnfitrion(3)
+      ..tick = 400
+      ..mapId = 'bahia_bigote';
+    invitado.ingestSnapshot(actual.toSnapshot());
+    invitado.instalarTerreno(
+      TerrainMask.flatGround(width: 1800, height: 900, groundTopY: 600),
+    );
+
+    final atrasado = _estadoAnfitrion(0)
+      ..tick = 12
+      ..mapId = 'bahia_bigote';
+    invitado.ingestSnapshot(atrasado.toSnapshot());
+
+    expect(invitado.state.tick, 400);
+    expect(invitado.state.carves.length, 3);
+    expect(invitado.state.terrain.width, 1800);
     expect(invitado.sueloPendiente, isFalse);
   });
 }

@@ -65,6 +65,7 @@ class CrazyGame extends FlameGame {
   String? _mapaPintado;
   bool _montandoMapa = false;
   bool _repetirSuelo = false;
+  bool _detenido = false;
   final List<Component> _fondoViejo = [];
 
   @override
@@ -234,6 +235,9 @@ class CrazyGame extends FlameGame {
   }
 
   Future<void> _montarTarde(String mapa, {bool forzar = false}) async {
+    if (_detenido) {
+      return;
+    }
     if (_montandoMapa) {
       if (forzar) {
         _repetirSuelo = true;
@@ -246,7 +250,7 @@ class CrazyGame extends FlameGame {
     _montandoMapa = true;
     try {
       final suelo = await CargarMapa.suelo(mapa);
-      if (suelo == null) {
+      if (suelo == null || _detenido) {
         return;
       }
       final yaPintado = _mapaPintado == mapa;
@@ -258,7 +262,7 @@ class CrazyGame extends FlameGame {
       }
     } finally {
       _montandoMapa = false;
-      if (_repetirSuelo) {
+      if (_repetirSuelo && !_detenido) {
         _repetirSuelo = false;
         await _montarTarde(mapa, forzar: true);
       }
@@ -268,7 +272,7 @@ class CrazyGame extends FlameGame {
   @override
   void lifecycleStateChange(AppLifecycleState state) {
     super.lifecycleStateChange(state);
-    if (!seguirEnFondo) {
+    if (!seguirEnFondo || _detenido) {
       return;
     }
     final enFondo = state == AppLifecycleState.paused ||
@@ -319,8 +323,19 @@ class CrazyGame extends FlameGame {
     _ultimoFondo = null;
   }
 
+  /// Corta el bucle y el reloj de fondo al salir. Si siguen vivos, el
+  /// teléfono se queda lento aunque la sala ya se haya cerrado.
+  void detener() {
+    _detenido = true;
+    _pararRelojFondo();
+    pauseEngine();
+  }
+
   @override
   void update(double dt) {
+    if (_detenido) {
+      return;
+    }
     final frameDt = dt > 0.05 ? 0.05 : dt;
     _tickAccumulator += frameDt;
     while (_tickAccumulator >= GameConfig.tickDt) {
@@ -358,7 +373,7 @@ class CrazyGame extends FlameGame {
 
   @override
   void onRemove() {
-    _pararRelojFondo();
+    detener();
     session.removeListener(_onSessionChanged);
     super.onRemove();
   }
@@ -376,6 +391,9 @@ class CrazyGame extends FlameGame {
   }
 
   void _onSessionChanged() {
+    if (_detenido) {
+      return;
+    }
     final state = session.state;
     final vista = session;
     if (vista is SnapshotGameSession && vista.sueloPendiente) {
@@ -385,7 +403,11 @@ class CrazyGame extends FlameGame {
         _montarTarde(mapa!, forzar: true);
       }
     }
+    final mascaraNueva = !identical(_terrain.mask, state.terrain);
     _terrain.useMask(state.terrain);
+    if (mascaraNueva) {
+      _seenCarves = 0;
+    }
     final mapa = state.mapId;
     if (CargarMapa.conocido(mapa) && mapa != _mapaPintado && !_montandoMapa) {
       _montarTarde(mapa!);

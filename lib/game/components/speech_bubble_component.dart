@@ -3,7 +3,10 @@ import 'package:flutter/painting.dart';
 
 import '../../theme/retro_theme.dart';
 import '../config/game_config.dart';
+import '../core/models/player_state.dart';
+import '../core/models/turn_phase.dart';
 import '../core/session/game_session.dart';
+import 'medidor_angulo.dart';
 
 /// Nubecita de cómic. Solo lee [GameSession]; no envía texto.
 class SpeechBubbleComponent extends PositionComponent {
@@ -14,10 +17,19 @@ class SpeechBubbleComponent extends PositionComponent {
             GameConfig.worldHeight.toDouble(),
           ),
           anchor: Anchor.topLeft,
-          priority: 5,
+          priority: 7,
         );
 
   final GameSession session;
+
+  /// Punta de la cola. En el turno sube para no quedar debajo del ángulo.
+  static Offset ancla(PlayerState player, {required bool sobreAngulo}) {
+    final base = player.y - GameConfig.playerRadius - 8;
+    if (!sobreAngulo) {
+      return Offset(player.x, base);
+    }
+    return Offset(player.x, MedidorAngulo.techo(player.y) - 4);
+  }
 
   final Paint _fill = Paint()
     ..color = RetroColors.paper
@@ -40,15 +52,18 @@ class SpeechBubbleComponent extends PositionComponent {
 
   @override
   void render(Canvas canvas) {
-    final tick = session.state.tick;
-    for (final player in session.state.players) {
+    final state = session.state;
+    final tick = state.tick;
+    for (final player in state.players) {
       if (!player.isSpeakingAt(tick)) {
         continue;
       }
+      final sobreAngulo = state.phase == TurnPhase.idleTurn &&
+          state.activePlayerId == player.id;
       _drawBubble(
         canvas,
         text: player.speechText!,
-        at: Offset(player.x, player.y - GameConfig.playerRadius - 8),
+        at: ancla(player, sobreAngulo: sobreAngulo),
       );
     }
   }

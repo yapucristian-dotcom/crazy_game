@@ -97,6 +97,7 @@ class _GameScreenState extends State<GameScreen> {
 
   @override
   void dispose() {
+    _game.detener();
     _bgm.detach();
     _sfx.detach();
     _session.removeListener(_onSessionChanged);
@@ -141,6 +142,9 @@ class _GameScreenState extends State<GameScreen> {
     }
     if (!_finAvisado && _session.state.phase == TurnPhase.gameOver) {
       _finAvisado = true;
+      // El mapa de 1800×900 deja de pintarse. Si sigue el bucle, la tarjeta
+      // de fin y la sala de después se sienten lentas.
+      _game.pauseEngine();
       widget.onMatchEnded?.call();
     }
   }
