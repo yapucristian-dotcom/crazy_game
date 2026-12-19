@@ -59,6 +59,7 @@ class CrazyGame extends FlameGame {
   DateTime? _ultimoFondo;
   late final TerrainComponent _terrain;
   late final ShotCamera _shotCamera;
+  ProjectileComponent? _proyectiles;
   double _tickAccumulator = 0;
   int _seenTerrainVersion = -1;
   int _seenCarves = 0;
@@ -132,26 +133,27 @@ class CrazyGame extends FlameGame {
       await _ponerCapas(mapaInicial!);
     }
     await world.add(_terrain);
+    _proyectiles = ProjectileComponent(
+      session: session,
+      hojas: {
+        for (final id in CatalogoMobiles.ids)
+          id: [
+            for (var i = 0; i < GameAssets.proyectilFrames; i++)
+              _sheetSprite(
+                GameAssets.proyectil(id),
+                frame: i,
+                frameSize: GameAssets.proyectilFrame,
+              ),
+          ],
+      },
+    );
     await world.addAll([
       for (final player in session.state.players)
         PlayerComponent(
           session: session,
           playerId: player.id,
         ),
-      ProjectileComponent(
-        session: session,
-        hojas: {
-          for (final id in CatalogoMobiles.ids)
-            id: [
-              for (var i = 0; i < GameAssets.proyectilFrames; i++)
-                _sheetSprite(
-                  GameAssets.proyectil(id),
-                  frame: i,
-                  frameSize: GameAssets.proyectilFrame,
-                ),
-            ],
-        },
-      ),
+      _proyectiles!,
       RayosComponent(session: session),
       ExplosionComponent(
         session: session,
@@ -342,7 +344,13 @@ class CrazyGame extends FlameGame {
       session.apply(const Tick());
       _tickAccumulator -= GameConfig.tickDt;
     }
-    _shotCamera.update(frameDt, session.state);
+    final bala = _proyectiles?.posicionDibujada;
+    _shotCamera.update(
+      frameDt,
+      session.state,
+      balaX: bala?.x,
+      balaY: bala?.y,
+    );
     super.update(dt);
   }
 

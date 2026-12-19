@@ -222,6 +222,97 @@ void main() {
     expect(sesion.state.phase, TurnPhase.idleTurn);
   });
 
+  test('Al soltar el ángulo, un snapshot atrasado no devuelve el cañón', () {
+    final sesion = _sesionInvitado();
+    sesion.ingestSnapshot({
+      ..._snapshotTurnoDelRival(GameConfig.player2StartX.toDouble()),
+      'players': [
+        {
+          'id': _rival.slot,
+          'x': GameConfig.player2StartX.toDouble(),
+          'y': 100.0,
+          'angle': GameConfig.degToRad(135),
+        },
+      ],
+    });
+
+    sesion.apply(const AdjustAngle(playerId: _rival, deltaDeg: 1));
+    for (var i = 0; i < 12; i++) {
+      sesion.apply(const Tick());
+    }
+    sesion.apply(const AdjustAngle(playerId: _rival, deltaDeg: 0));
+    final local = sesion.state.playerById(_rival).angleRad;
+    expect(local, isNot(GameConfig.degToRad(135)));
+
+    sesion.ingestSnapshot({
+      'tick': 12,
+      'phase': 'idleTurn',
+      'active': _rival.slot,
+      'players': [
+        {
+          'id': _rival.slot,
+          'x': GameConfig.player2StartX.toDouble(),
+          'y': 100.0,
+          'angle': GameConfig.degToRad(135),
+        },
+      ],
+    });
+    expect(sesion.state.playerById(_rival).angleRad, closeTo(local, 0.0001));
+
+    sesion.ingestSnapshot({
+      'tick': 40,
+      'phase': 'idleTurn',
+      'active': _rival.slot,
+      'players': [
+        {
+          'id': _rival.slot,
+          'x': GameConfig.player2StartX.toDouble(),
+          'y': 100.0,
+          'angle': GameConfig.degToRad(135),
+        },
+      ],
+    });
+    expect(
+      sesion.state.playerById(_rival).angleRad,
+      closeTo(GameConfig.degToRad(135), 0.0001),
+    );
+  });
+
+  test('Al confirmar el disparo, la bala atrasada del host no me hace retroceder', () {
+    final sesion = _sesionInvitado();
+    sesion.ingestSnapshot(_snapshotTurnoDelRival(GameConfig.player2StartX.toDouble()));
+    sesion.apply(const Fire(playerId: _rival));
+    for (var i = 0; i < 18; i++) {
+      sesion.apply(const Tick());
+    }
+    final local = sesion.state.projectile!;
+    final xLocal = local.x;
+    expect(xLocal, lessThan(GameConfig.player2StartX.toDouble()));
+
+    sesion.ingestSnapshot({
+      'tick': 40,
+      'phase': 'projectileFlight',
+      'active': _rival.slot,
+      'proj': {
+        'x': xLocal + 36,
+        'y': local.y,
+        'vx': local.vx,
+        'vy': local.vy,
+        'owner': _rival.slot,
+      },
+      'players': [
+        {'id': 0, 'x': GameConfig.player1StartX, 'y': 100.0},
+        {'id': _rival.slot, 'x': GameConfig.player2StartX, 'y': 100.0},
+      ],
+    });
+
+    expect(sesion.state.projectile?.x, closeTo(xLocal, 0.01));
+    expect(sesion.previendoDisparoPropio, isTrue);
+
+    sesion.apply(const Tick());
+    expect(sesion.state.projectile!.x, lessThan(xLocal));
+  });
+
   test('Cuando el anfitrion confirma el disparo manda el de el', () {
     final sesion = _sesionInvitado();
     sesion.ingestSnapshot(_snapshotTurnoDelRival(GameConfig.player2StartX.toDouble()));

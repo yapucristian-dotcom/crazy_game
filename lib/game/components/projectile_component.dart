@@ -39,14 +39,26 @@ class ProjectileComponent extends Component {
     final propio = vista.previendoDisparoPropio;
     for (var i = 0; i < tiros.length; i++) {
       final tiro = tiros[i];
+      final alInstante = propio && tiro.owner == vista.localPlayerId;
       _vistas[i].seguir(
         tiro.x,
         tiro.y,
         dt,
         propio: false,
-        alInstante: propio && tiro.owner == vista.localPlayerId,
+        alInstante: alInstante,
       );
+      if (!alInstante) {
+        _vistas[i].adelantar(tiro.vx, tiro.vy, dt);
+      }
     }
+  }
+
+  /// Posición que se está pintando del primer proyectil, o null si no hay.
+  ({double x, double y})? get posicionDibujada {
+    if (_vistas.isEmpty) {
+      return null;
+    }
+    return (x: _vistas.first.x, y: _vistas.first.y);
   }
 
   @override

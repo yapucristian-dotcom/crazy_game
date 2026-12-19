@@ -11,9 +11,16 @@ class ShotCameraAim {
   static const double shakeSeconds = 0.22;
   static const double shakePixels = 5.5;
 
-  static ({double x, double y}) lookTarget(GameState state) {
+  static ({double x, double y}) lookTarget(
+    GameState state, {
+    double? balaX,
+    double? balaY,
+  }) {
     switch (state.phase) {
       case TurnPhase.projectileFlight:
+        if (balaX != null && balaY != null) {
+          return (x: balaX, y: balaY);
+        }
         final shot = state.projectile;
         if (shot != null) {
           return (x: shot.x, y: shot.y);

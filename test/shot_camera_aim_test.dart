@@ -31,6 +31,14 @@ void main() {
     final target = ShotCameraAim.lookTarget(session.state);
     expect(target.x, closeTo(shot.x, 0.01));
     expect(target.y, closeTo(shot.y, 0.01));
+
+    final dibujada = ShotCameraAim.lookTarget(
+      session.state,
+      balaX: shot.x + 12,
+      balaY: shot.y - 4,
+    );
+    expect(dibujada.x, closeTo(shot.x + 12, 0.01));
+    expect(dibujada.y, closeTo(shot.y - 4, 0.01));
   });
 
   test('Al explotar la cámara mira el impacto y luego al siguiente turno', () {

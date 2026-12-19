@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../config/game_config.dart';
 import '../aim/trajectory_preview.dart';
 import '../events/game_event.dart';
@@ -49,8 +51,11 @@ class SnapshotGameSession implements GameSession {
   /// caminó, me teletransporta de vuelta.
   double _pasosLocales = 0;
   int _tickAlSoltarPaso = -1;
+  int _tickAlSoltarAim = -1;
+  double? _anguloLocal;
   bool _huecoEnCrateres = false;
   bool _prediciendoDisparo = false;
+  bool _conservarBalaLocal = false;
   bool _balaDetenida = false;
   bool _potenciaPredicha = false;
   int _ultimoTick = -1;
@@ -112,10 +117,16 @@ class SnapshotGameSession implements GameSession {
         if (playerId != localPlayerId) {
           break;
         }
+        final antes = _heldAim;
         _heldAim = deltaDeg == 0 ? 0 : (deltaDeg > 0 ? 1 : -1);
         if (_heldAim != 0 && _esMiTurno) {
           _nudgeAim(towardSky: _heldAim > 0, amountDeg: GameConfig.angleStepDeg);
+          _anguloLocal = _state.playerById(localPlayerId).angleRad;
           _notify();
+        }
+        if (_heldAim == 0 && antes != 0) {
+          _tickAlSoltarAim = _state.tick;
+          _anguloLocal = _state.tryPlayerById(localPlayerId)?.angleRad;
         }
         onLocalInput?.call(event);
       case Say(:final playerId, :final text):
@@ -302,11 +313,25 @@ class SnapshotGameSession implements GameSession {
     if (tick != null && tick >= _ultimoTick) {
       _ultimoTick = tick;
     }
-    if (_anfitrionYaDisparo(json)) {
-      _prediciendoDisparo = false;
-      _balaDetenida = false;
+    final balaLocal = _state.projectile;
+    final rafagaLocal = List<ProjectileState>.of(_state.rafaga);
+    _conservarBalaLocal = false;
+    if (_prediciendoDisparo && _anfitrionYaDisparo(json)) {
+      if (_anfitrionCerroElDisparo(json)) {
+        _prediciendoDisparo = false;
+        _balaDetenida = false;
+      } else {
+        _conservarBalaLocal = _deboConservarBala(json, balaLocal);
+      }
     }
     _applySnapshot(json);
+    if (_conservarBalaLocal && balaLocal != null) {
+      _state.projectile = balaLocal;
+      _state.rafaga
+        ..clear()
+        ..addAll(rafagaLocal);
+      _state.phase = TurnPhase.projectileFlight;
+    }
     _notify();
   }
 
@@ -345,14 +370,17 @@ class SnapshotGameSession implements GameSession {
   /// La bala propia se integra aquí hasta que el anfitrión confirma el tiro.
   bool get previendoDisparoPropio => _prediciendoDisparo;
 
-  /// Mientras camino, o justo después de soltar, mando yo mi posición hasta
-  /// que el anfitrión refleje esos pasos. Si pasa medio segundo y sigue sin
-  /// caminar, su estado manda: el paso no era válido.
+  /// Mientras camino, apunto o acabo de soltar, mando yo mi pose hasta
+  /// que el anfitrión la refleje. Si pasa medio segundo y sigue sin
+  /// coincidir, su estado manda: el paso o el ángulo no eran válidos.
   bool _deboConservarPose(Map<String, dynamic> mapa) {
     if (!_esMiTurno) {
       return false;
     }
     if (_heldMove != 0 || _heldAim != 0) {
+      return true;
+    }
+    if (_deboConservarAngulo(mapa)) {
       return true;
     }
     if (_pasosLocales <= 0.5) {
@@ -366,10 +394,36 @@ class SnapshotGameSession implements GameSession {
     return _state.tick - _tickAlSoltarPaso < 24;
   }
 
+  /// Tras soltar el ángulo, el primer snapshot atrasado todavía trae la mira
+  /// anterior. Se conserva el ángulo local hasta que el host lo confirme.
+  bool _deboConservarAngulo(Map<String, dynamic> mapa) {
+    final local = _anguloLocal;
+    if (local == null || _tickAlSoltarAim < 0) {
+      return false;
+    }
+    final remoto = (mapa['angle'] as num?)?.toDouble();
+    if (remoto != null &&
+        (remoto - local).abs() <= GameConfig.degToRad(0.5)) {
+      _anguloLocal = null;
+      _tickAlSoltarAim = -1;
+      return false;
+    }
+    if (_state.tick - _tickAlSoltarAim < 24) {
+      return true;
+    }
+    _anguloLocal = null;
+    _tickAlSoltarAim = -1;
+    return false;
+  }
+
   /// El anfitrion ya simuló este disparo: trae el proyectil, la explosion o
   /// el turno siguiente. Cualquier snapshot anterior se descarta.
   bool _anfitrionYaDisparo(Map<String, dynamic> json) {
     if (json['proj'] is Map || json['boom'] is Map) {
+      return true;
+    }
+    final shots = json['shots'];
+    if (shots is List && shots.isNotEmpty) {
       return true;
     }
     final phaseName = json['phase'];
@@ -382,6 +436,53 @@ class SnapshotGameSession implements GameSession {
         phaseName == TurnPhase.gameOver.name ||
         (phaseName == TurnPhase.idleTurn.name &&
             _readInt(json['active']) != localPlayerId.slot);
+  }
+
+  bool _anfitrionCerroElDisparo(Map<String, dynamic> json) {
+    if (json['boom'] is Map) {
+      return true;
+    }
+    final phaseName = json['phase'];
+    if (phaseName is! String) {
+      return false;
+    }
+    return phaseName == TurnPhase.explosion.name ||
+        phaseName == TurnPhase.aftermath.name ||
+        phaseName == TurnPhase.gameOver.name ||
+        (phaseName == TurnPhase.idleTurn.name &&
+            _readInt(json['active']) != localPlayerId.slot);
+  }
+
+  /// La bala del host confirma el tiro. Si viene atrasada, sigue mandando
+  /// la predicción local; solo un salto grande hacia adelante pega al host.
+  bool _deboConservarBala(Map<String, dynamic> json, ProjectileState? local) {
+    if (local == null) {
+      return false;
+    }
+    final host = _proyectilDelSnapshot(json);
+    if (host == null) {
+      return true;
+    }
+    final dx = host.x - local.x;
+    final dy = host.y - local.y;
+    final dist = math.sqrt(dx * dx + dy * dy);
+    final atras = dx * local.vx + dy * local.vy < 0;
+    if (atras || dist <= 80) {
+      return true;
+    }
+    return false;
+  }
+
+  ProjectileState? _proyectilDelSnapshot(Map<String, dynamic> json) {
+    final shots = json['shots'];
+    if (shots is List && shots.isNotEmpty && shots.first is Map) {
+      return ProjectileState.fromJson(Map<String, dynamic>.from(shots.first as Map));
+    }
+    final proj = json['proj'];
+    if (proj is Map) {
+      return ProjectileState.fromJson(Map<String, dynamic>.from(proj));
+    }
+    return null;
   }
 
   void _dispararLocal() {
@@ -423,6 +524,7 @@ class SnapshotGameSession implements GameSession {
     _state.rafaga.clear();
     _state.phase = TurnPhase.projectileFlight;
     _prediciendoDisparo = true;
+    _conservarBalaLocal = false;
     _balaDetenida = false;
     _tickAlDisparar = _state.tick;
     _notify();
@@ -470,6 +572,7 @@ class SnapshotGameSession implements GameSession {
         towardSky: _heldAim > 0,
         amountDeg: GameConfig.angleSpeedDegPerSecond * GameConfig.tickDt,
       );
+      _anguloLocal = _state.playerById(localPlayerId).angleRad;
       dirty = true;
     }
     if (_heldMove != 0) {
@@ -637,6 +740,7 @@ class SnapshotGameSession implements GameSession {
     _ultimoTick = -1;
     _huecoEnCrateres = false;
     _prediciendoDisparo = false;
+    _conservarBalaLocal = false;
     _balaDetenida = false;
     _potenciaPredicha = false;
     _tickAlDisparar = -1;
@@ -644,6 +748,8 @@ class SnapshotGameSession implements GameSession {
     _heldAim = 0;
     _pasosLocales = 0;
     _tickAlSoltarPaso = -1;
+    _tickAlSoltarAim = -1;
+    _anguloLocal = null;
   }
 
   /// El anfitrion solo manda la cola de crateres, con el indice del primero.

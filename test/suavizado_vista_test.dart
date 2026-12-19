@@ -32,6 +32,15 @@ void main() {
     expect(vista.x, 30);
   });
 
+  test('La bala ajena se adelanta un poco con su velocidad', () {
+    final vista = SuavizadoVista();
+    vista.seguir(10, 20, 0.016, propio: false, alInstante: false);
+    vista.adelantar(100, 0, 0.02);
+    expect(vista.x, closeTo(12, 0.01));
+    vista.adelantar(100, 0, 0.04);
+    expect(vista.x, closeTo(15, 0.01));
+  });
+
   test('Mientras camino la pintura sigue al estado', () {
     final vista = SuavizadoVista();
     vista.seguir(0, 0, 0.016, propio: true, alInstante: true);

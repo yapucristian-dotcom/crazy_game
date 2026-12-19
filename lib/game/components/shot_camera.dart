@@ -47,7 +47,12 @@ class ShotCamera {
     pan.y += dy;
   }
 
-  void update(double dt, GameState state) {
+  void update(
+    double dt,
+    GameState state, {
+    double? balaX,
+    double? balaY,
+  }) {
     if (state.phase == TurnPhase.idleTurn &&
         _followId != state.activePlayerId) {
       pan.setZero();
@@ -56,7 +61,7 @@ class ShotCamera {
     _mundoAncho = state.terrain.width;
     _mundoAlto = state.terrain.height;
 
-    final look = ShotCameraAim.lookTarget(state);
+    final look = ShotCameraAim.lookTarget(state, balaX: balaX, balaY: balaY);
     final targetX = look.x + pan.x;
     final targetY = look.y + pan.y;
     final t = _userLook

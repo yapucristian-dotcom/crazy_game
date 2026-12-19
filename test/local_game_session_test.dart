@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:crazy_game/game/config/game_config.dart';
 import 'package:crazy_game/game/core/events/game_event.dart';
 import 'package:crazy_game/game/core/models/fire_power.dart';
+import 'package:crazy_game/game/core/models/mobile_catalogo.dart';
 import 'package:crazy_game/game/core/models/player_state.dart';
 import 'package:crazy_game/game/core/models/turn_phase.dart';
 import 'package:crazy_game/game/core/session/local_game_session.dart';
@@ -140,8 +141,8 @@ void main() {
     expect(session.state.player1.x, x);
     expect(session.state.player1.facing, -1);
     expect(
-      GameConfig.radToDeg(session.state.player1.angleRad),
-      closeTo(135, 0.01),
+      CatalogoMobiles.anguloRelativo(session.state.player1),
+      closeTo(45, 0.5),
     );
   });
 

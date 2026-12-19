@@ -21,6 +21,7 @@ class SuavizadoVista {
   double _haciaX = 0;
   double _haciaY = 0;
   double _edad = 1;
+  double _extra = 0;
   bool _listo = false;
 
   /// [alInstante] pega la pintura al estado: el anfitrión, o el invitado
@@ -51,6 +52,7 @@ class SuavizadoVista {
       _haciaX = metaX;
       _haciaY = metaY;
       _edad = 0;
+      _extra = 0;
     }
     final duracion = propio ? ajusteSegundos : fotoSegundos;
     if (duracion <= 0) {
@@ -62,6 +64,17 @@ class SuavizadoVista {
     y = _desdeY + (_haciaY - _desdeY) * _edad;
   }
 
+  /// Adelanta la pintura con la velocidad del último snapshot, como mucho
+  /// un intervalo de foto, para no quedarse siempre medio paso atrás.
+  void adelantar(double vx, double vy, double dt) {
+    if (!_listo) {
+      return;
+    }
+    _extra = (_extra + dt).clamp(0.0, fotoSegundos);
+    x = _haciaX + vx * _extra;
+    y = _haciaY + vy * _extra;
+  }
+
   void _colocar(double metaX, double metaY) {
     _listo = true;
     x = metaX;
@@ -71,5 +84,6 @@ class SuavizadoVista {
     _haciaX = metaX;
     _haciaY = metaY;
     _edad = 1;
+    _extra = 0;
   }
 }
